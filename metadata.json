@@ -1,0 +1,6 @@
+{
+  "name": "SpeakStreak",
+  "description": "60-second workplace speaking drills with on-device speech capture and Gemini coaching feedback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

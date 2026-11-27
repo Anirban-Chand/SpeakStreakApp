@@ -1,0 +1,259 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coaching Result — SpeakStreak</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="ac4615d4e8712f12===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#A683FB',
+        'on-primary': '#0C0524',
+        'secondary': '#FF8AAF',
+        'on-secondary': '#0C0524',
+        'tertiary': '#6366F1',
+        'on-tertiary': '#070707',
+        'neutral': '#0C0524',
+        'on-neutral': '#F8F7FC',
+        'surface': '#1C113B',
+        'surface-elevated': '#26184F',
+        'on-surface': '#F8F7FC',
+        'on-surface-muted': '#B8B0D0',
+        'border-subtle': '#342466',
+        'success': '#34D399',
+        'warning': '#FBBF24',
+        'error': '#FB7185',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'xxl': '32px',
+      },
+      fontFamily: {
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-display': ['32px', { lineHeight: '1.15', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '1.25', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '1.3', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '1.5', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '1.5', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '1.4', letterSpacing: '0.01em', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '1.2', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '1.2', letterSpacing: '0.03em', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '1.2', letterSpacing: '0.05em', fontWeight: '600' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-neutral text-on-surface font-body antialiased">
+  <div class="min-h-screen w-full max-w-md mx-auto bg-neutral flex flex-col justify-between px-base pt-xl pb-xl gap-md">
+
+    <!-- Top App Bar with Streak Incremented Celebration Pill -->
+    <header class="flex items-center justify-between gap-sm">
+      <div class="flex items-center gap-sm">
+        <!-- COMPONENT: button-icon -->
+        <a href="../drill-recorder/DrillRecorderScreen.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back to Drill Recorder" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface text-on-surface border border-border-subtle transition-colors duration-150 hover:bg-surface-elevated focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+          <span class="material-symbols-outlined text-xl" aria-hidden="true">arrow_back</span>
+        </a>
+        <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Coaching</h1>
+      </div>
+
+      <!-- COMPONENT: badge-numeric -->
+      <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center gap-xs bg-surface border border-border-subtle text-on-surface rounded-full px-md py-xs">
+        <span class="material-symbols-outlined text-secondary text-base" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">local_fire_department</span>
+        <span class="font-label text-label-md tabular-nums" data-design-text-token="label-md">6-Day Streak +1</span>
+      </span>
+    </header>
+
+    <!-- Main Coaching Bento Stack -->
+    <main class="flex flex-col gap-md flex-1">
+
+      <!-- 1. Hero Split Card: Clarity Score Ring + Framework Pill + One-Line Verdict -->
+      <section aria-label="Clarity Score">
+        <!-- COMPONENT: card-elevated -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-on-surface border border-border-subtle rounded-xl p-base flex items-center gap-base">
+          <!-- Circular Clarity Score Ring -->
+          <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="8" class="text-surface-elevated"></circle>
+              <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-dasharray="263.89" stroke-dashoffset="42.22" class="text-primary"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">84</span>
+              <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Clarity</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-xs min-w-0">
+            <div class="flex items-center gap-sm">
+              <span class="font-label text-label-sm bg-tertiary text-on-tertiary rounded-full px-md py-xs" data-design-text-token="label-sm">PREP</span>
+              <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">Strong ROI</span>
+            </div>
+            <p class="font-headline text-headline-md text-on-surface text-balance" data-design-text-token="headline-md">
+              Clear value anchor; trim opening fillers to land faster.
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <!-- 2. Top Fix Callout Card with #FF8AAF Left Accent Bar -->
+      <section aria-label="Top Fix">
+        <!-- COMPONENT: card-top-fix -->
+        <article data-component-id="card-top-fix" data-component-type="card" data-component-variant="elevated" class="bg-surface-elevated text-on-surface border border-border-subtle rounded-xl p-base flex items-stretch gap-md">
+          <span class="w-1 rounded-full bg-secondary shrink-0" aria-hidden="true"></span>
+          <div class="flex flex-col gap-xs">
+            <span class="font-label text-label-sm text-secondary uppercase tracking-wider" data-design-text-token="label-sm">Top Fix</span>
+            <p class="font-body text-body-md text-on-surface text-pretty" data-design-text-token="body-md">
+              Drop &#34;So, uh, actually&#34; and open directly with the 14-hour weekly ops savings before mentioning renewal terms.
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <!-- 3. 3-Column Telemetry Badges Row (WPM, Fillers, Longest Pause) -->
+      <section aria-label="Speech Telemetry">
+        <div class="grid grid-cols-3 gap-md items-stretch">
+          <!-- WPM -->
+          <article class="bg-surface-elevated border border-border-subtle rounded-lg p-md flex flex-col justify-between gap-xs">
+            <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">WPM</span>
+            <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">142</span>
+            <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">125–155</span>
+          </article>
+
+          <!-- Fillers -->
+          <article class="bg-surface-elevated border border-border-subtle rounded-lg p-md flex flex-col justify-between gap-xs">
+            <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Fillers</span>
+            <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">3</span>
+            <span class="font-label text-label-sm text-warning" data-design-text-token="label-sm">&#34;actually&#34;</span>
+          </article>
+
+          <!-- Longest Pause -->
+          <article class="bg-surface-elevated border border-border-subtle rounded-lg p-md flex flex-col justify-between gap-xs">
+            <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Pause</span>
+            <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">1.8s</span>
+            <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">Steady</span>
+          </article>
+        </div>
+      </section>
+
+      <!-- 4. Before vs. After Rewrite Card -->
+      <section aria-label="Before and After Rewrite">
+        <article class="bg-surface border border-border-subtle rounded-xl p-base flex flex-col gap-md">
+          <header class="flex items-center justify-between gap-sm">
+            <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Before vs. After</h2>
+            <span class="font-label text-label-sm text-primary" data-design-text-token="label-sm">Executive Polish</span>
+          </header>
+
+          <div class="bg-surface-elevated border border-border-subtle rounded-lg p-md flex flex-col gap-xs">
+            <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Before (Your Take)</span>
+            <p class="font-body text-body-sm text-on-surface-muted text-pretty" data-design-text-token="body-sm">
+              &#34;<span class="text-secondary font-semibold">So, uh, actually</span> I understand the Q4 budget constraint, <span class="text-secondary font-semibold">right? Basically</span>, our platform saves your ops team around 14 hours every week...&#34;
+            </p>
+          </div>
+
+          <div class="bg-surface-elevated border border-border-subtle rounded-lg p-md flex flex-col gap-xs">
+            <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">After (Rewritten)</span>
+            <p class="font-body text-body-md text-on-surface text-pretty" data-design-text-token="body-md">
+              &#34;I respect your Q4 budget review. Because our workflow saves your Mumbai ops team 14 hours weekly, locking the annual renewal today protects last year&#39;s onboarding tier.&#34;
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <!-- 5. PREP Step Breakdown -->
+      <section aria-label="PREP Step Breakdown" class="flex flex-col gap-sm">
+        <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">PREP Breakdown</h2>
+
+        <div class="flex flex-col gap-sm">
+          <article class="bg-surface border border-border-subtle rounded-xl p-md flex items-start gap-md">
+            <!-- COMPONENT: badge-step -->
+            <span data-component-id="badge-step" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-tertiary text-on-tertiary font-headline text-label-lg shrink-0">
+              <span data-design-text-token="label-lg">P</span>
+            </span>
+            <div class="flex flex-col gap-xs">
+              <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Point</span>
+              <p class="font-body text-body-sm text-on-surface-muted text-pretty" data-design-text-token="body-sm">State your core ROI stance in the first sentence without hedging.</p>
+            </div>
+          </article>
+
+          <article class="bg-surface border border-border-subtle rounded-xl p-md flex items-start gap-md">
+            <span data-component-id="badge-step" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-tertiary text-on-tertiary font-headline text-label-lg shrink-0">
+              <span data-design-text-token="label-lg">R</span>
+            </span>
+            <div class="flex flex-col gap-xs">
+              <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Reason</span>
+              <p class="font-body text-body-sm text-on-surface-muted text-pretty" data-design-text-token="body-sm">Tie the renewal directly to reduced manual reconciliation hours.</p>
+            </div>
+          </article>
+
+          <article class="bg-surface border border-border-subtle rounded-xl p-md flex items-start gap-md">
+            <span data-component-id="badge-step" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-tertiary text-on-tertiary font-headline text-label-lg shrink-0">
+              <span data-design-text-token="label-lg">E</span>
+            </span>
+            <div class="flex flex-col gap-xs">
+              <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Example</span>
+              <p class="font-body text-body-sm text-on-surface-muted text-pretty" data-design-text-token="body-sm">Cite the 14 weekly hours saved by their Mumbai ops team.</p>
+            </div>
+          </article>
+
+          <article class="bg-surface border border-border-subtle rounded-xl p-md flex items-start gap-md">
+            <span data-component-id="badge-step" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-tertiary text-on-tertiary font-headline text-label-lg shrink-0">
+              <span data-design-text-token="label-lg">P</span>
+            </span>
+            <div class="flex flex-col gap-xs">
+              <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Point</span>
+              <p class="font-body text-body-sm text-on-surface-muted text-pretty" data-design-text-token="body-sm">Close with the concrete next step: locking last year&#39;s tier this week.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Thumb-Zone CTAs -->
+    <footer class="grid grid-cols-2 gap-md pt-xs">
+      <!-- COMPONENT: button-secondary -->
+      <a href="../track-selection/TrackSelectionScreen.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-xs bg-surface-elevated text-on-surface border border-border-subtle rounded-full px-base py-md min-h-12 font-label text-label-lg transition-colors duration-150 hover:border-primary active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <span data-design-text-token="label-lg">Pick Track</span>
+      </a>
+
+      <!-- COMPONENT: button-primary -->
+      <a href="../drill-recorder/DrillRecorderScreen.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-xs bg-primary text-on-primary rounded-full px-base py-md min-h-12 font-label text-label-lg transition-opacity duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <span class="material-symbols-outlined text-lg" aria-hidden="true">replay</span>
+        <span data-design-text-token="label-lg">Retry Drill</span>
+      </a>
+    </footer>
+
+  </div>
+
+
+</body></html>

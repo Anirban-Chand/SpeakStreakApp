@@ -1,0 +1,82 @@
+<resources>
+    <string name="app_name">SpeakStreak</string>
+
+    <!-- Common / Top Bar -->
+    <string name="streak_badge_format">%1$d-Day Streak</string>
+    <string name="streak_badge_incremented_format">%1$d-Day Streak +1</string>
+    <string name="cd_brand_logo">SpeakStreak audio waveform logo</string>
+    <string name="cd_streak_flame">Daily speaking streak flame</string>
+    <string name="cd_back_to_tracks">Back to Track Selection</string>
+    <string name="cd_back_to_recorder">Back to Drill Recorder</string>
+
+    <!-- Track Selection Screen -->
+    <string name="hero_card_title">60-Second Workplace Rep</string>
+    <string name="hero_badge_on_device_audio">On-Device Audio</string>
+    <string name="hero_card_subtitle">Pick a career track below to practice crisp executive framing under a 60s timer.</string>
+    <string name="section_choose_track">Choose Your Track</string>
+    <string name="tracks_count_label">6 tracks</string>
+    <string name="prompt_track_label_format">%1$s · Today\'s Prompt</string>
+    <string name="cta_start_drill">Start 60s Drill</string>
+    <string name="cd_mic_badge">On-device microphone</string>
+    <string name="cd_play_arrow">Start drill</string>
+
+    <!-- Drill Recorder Screen -->
+    <string name="recorder_title_format">%1$s · 60s Drill</string>
+    <string name="scenario_prompt_label">Scenario Prompt</string>
+    <string name="timer_sublabel_remaining">remaining</string>
+    <string name="status_listening">Listening on-device • ₹0 cloud audio</string>
+    <string name="status_ready">Ready • Tap mic or load sample</string>
+    <string name="status_paused">Paused • Tap mic to resume</string>
+    <string name="status_sample_loaded">Sample loaded • Edit text or get coaching</string>
+    <string name="status_completed">Time\'s up • Review &amp; get coaching</string>
+    <string name="status_permission_needed">Mic permission needed • Or try sample speech</string>
+    <string name="status_recognizer_unavailable">On-device mic unavailable • Edit or try sample</string>
+    <string name="status_no_speech_detected">No speech heard • Tap mic to retry</string>
+    <string name="live_transcript_label">Live Transcript</string>
+    <string name="word_count_format">%1$d words</string>
+    <string name="live_fillers_badge_format">%1$d fillers</string>
+    <string name="transcript_placeholder">Tap the mic below and speak your 60-second response, or toggle Try Sample Speech...</string>
+    <string name="sample_toggle_title">Try Sample Speech</string>
+    <string name="sample_toggle_description">Load editable transcript for no-mic testing</string>
+    <string name="sample_toggle_active_description_format">Loaded %1$ds sample (%2$.1fs pause) • Edit freely above</string>
+    <string name="cd_start_recording">Start recording</string>
+    <string name="cd_stop_recording">Stop recording</string>
+    <string name="cta_get_coaching">Get Gemini Coaching</string>
+    <string name="cd_sparkles_coaching">AI coaching icon</string>
+    <string name="min_words_hint">Speak or enter at least 3 words to unlock coaching</string>
+    <string name="model_status_ready">en-IN On-Device Ready</string>
+    <string name="model_status_installed">en-IN On-Device Installed</string>
+    <string name="model_status_downloading_format">Downloading en-IN pack (%1$d%%)</string>
+    <string name="model_status_online_fallback">en-IN Standard STT Fallback</string>
+    <string name="model_status_error_format">en-IN Pack Notice: %1$s</string>
+
+    <!-- Coaching Result Screen -->
+    <string name="coaching_screen_title">Coaching</string>
+    <string name="clarity_ring_label">Clarity</string>
+    <string name="top_fix_label">TOP FIX</string>
+    <string name="telemetry_wpm_label">WPM</string>
+    <string name="telemetry_wpm_target">125–155</string>
+    <string name="telemetry_wpm_slow">Pace up</string>
+    <string name="telemetry_wpm_fast">Slow down</string>
+    <string name="telemetry_wpm_rushing">Rushing</string>
+    <string name="telemetry_fillers_label">Fillers</string>
+    <string name="telemetry_fillers_clean">Clean</string>
+    <string name="filler_breakdown_chip_format">\"%1$s\" ×%2$d</string>
+    <string name="telemetry_pause_label">Pause</string>
+    <string name="telemetry_pause_steady">Steady</string>
+    <string name="telemetry_pause_long">Long gap</string>
+    <string name="before_after_title">Before vs. After</string>
+    <string name="executive_polish_badge">Executive Polish</string>
+    <string name="before_take_label">Before (Your Take)</string>
+    <string name="after_rewritten_label">After (Rewritten)</string>
+    <string name="breakdown_title_format">%1$s Breakdown</string>
+    <string name="cta_pick_track">Pick Track</string>
+    <string name="cta_retry_drill">Retry Drill</string>
+    <string name="cd_retry_drill">Retry drill icon</string>
+    <string name="coaching_loading_title">Analyzing your delivery...</string>
+    <string name="coaching_loading_subtitle">Gemini is evaluating clarity, executive framing, and phrasing based strictly on your spoken words.</string>
+    <string name="coaching_error_title">Coaching Unavailable</string>
+    <string name="cta_retry_coaching">Retry Coaching</string>
+    <string name="error_empty_response">Gemini returned an empty coaching response. Please retry.</string>
+    <string name="error_timeout">Coaching request timed out. Please check your connection and retry.</string>
+</resources>

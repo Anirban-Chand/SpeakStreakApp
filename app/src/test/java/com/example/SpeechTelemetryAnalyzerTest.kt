@@ -1,0 +1,345 @@
+/*
+ * Feature: Pure JVM Unit Tests for Telemetry, StreakStore, API 33+ STT Helpers, Gemini 4 Schema & Logger (SpeechTelemetryAnalyzerTest)
+ *
+ * Detailed Overview:
+ * Comprehensive pure-JVM unit test suite verifying SpeakStreak's deterministic on-device layers
+ * without requiring an emulator or network access:
+ * 1. PromptCatalog Verification: Confirms all 6 Indian workplace career tracks provide realistic
+ *    scenarios, messy filler-containing sampleTranscripts, sampleDurationSeconds, and sampleLongestPauseMs.
+ * 2. TelemetryEngine Verification: Validates WPM cadence classification (125-155 target, >= 170 rushing),
+ *    whole-word/whole-phrase filler detection + fillerCountsByWord without substring false positives,
+ *    and millisecond pause tracking.
+ * 3. RmsPauseTracker & SpeechCaptureManager Verification: Validates RMS pause transitions,
+ *    CONFIDENCE_SCORES best-hypothesis selection, SpeechModelHelper locale matching, and API 33+
+ *    AppConfig STT constants & DOMAIN_BIASING_STRINGS.
+ * 4. StreakStore Verification: Validates calendar-day streak rules (first completion -> 1, same day
+ *    -> unchanged, consecutive day -> +1, missed > 1 day -> reset to 1).
+ * 5. Gemini 4 Schema & Logger Verification: Confirms ThinkingLevel.LOW, omitted temperature/topP/topK,
+ *    COACH_SYSTEM_INSTRUCTION, and SpeakStreakLogger redaction/inline-data stripping.
+ *
+ * Primary Use Cases:
+ * 1. Fast Automated Regression Testing: Runs deterministically in ~3s via Gradle JVM unit tests.
+ * 2. Architecture Contract Auditing: Guards StreakStore calendar math, API 33+ STT config, and Gemini 4 rules.
+ */
+package com.example
+
+import com.google.firebase.ai.type.ThinkingLevel
+import com.speakstreak.app.ai.CoachingSchemaFactory
+import com.speakstreak.app.ai.GeminiCoachClient
+import com.speakstreak.app.config.AppConfig
+import com.speakstreak.app.data.PromptCatalog
+import com.speakstreak.app.data.StreakStore
+import com.speakstreak.app.logging.SpeakStreakLogger
+import com.speakstreak.app.model.CareerTrack
+import com.speakstreak.app.model.PaceStatus
+import com.speakstreak.app.speech.RmsPauseTracker
+import com.speakstreak.app.speech.SpeechCaptureManager
+import com.speakstreak.app.speech.SpeechModelHelper
+import com.speakstreak.app.telemetry.TelemetryEngine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+/**
+ * Pure JVM unit tests validating PromptCatalog, TelemetryEngine, RmsPauseTracker, StreakStore,
+ * API 33+ STT helpers, Gemini 4 config, and SpeakStreakLogger.
+ */
+class SpeechTelemetryAnalyzerTest {
+
+    /**
+     * Verifies all 6 Indian workplace prompts in PromptCatalog bundle realistic scenarios,
+     * messy sample transcripts with detectable fillers, sampleDurationSeconds, and sampleLongestPauseMs.
+     */
+    @Test
+    fun `all six indian workplace prompts bundle messy sample transcripts and timing metadata`() {
+        val prompts = PromptCatalog.getAllPrompts()
+        assertEquals(6, prompts.size)
+        assertEquals(CareerTrack.entries.toSet(), prompts.map { it.track }.toSet())
+
+        for (prompt in prompts) {
+            assertTrue("Prompt id blank for ${prompt.track}", prompt.id.isNotBlank())
+            assertTrue("Scenario text blank for ${prompt.track}", prompt.scenarioText.isNotBlank())
+            assertTrue("Sample transcript blank for ${prompt.track}", prompt.sampleTranscript.isNotBlank())
+            assertTrue(
+                "Sample duration must be >= ${AppConfig.MIN_EFFECTIVE_SPEECH_SECONDS}s for ${prompt.track}",
+                prompt.sampleDurationSeconds >= AppConfig.MIN_EFFECTIVE_SPEECH_SECONDS,
+            )
+            assertTrue(
+                "Sample longest pause must be >= ${AppConfig.MIN_TRACKED_PAUSE_MS}ms for ${prompt.track}",
+                prompt.sampleLongestPauseMs >= AppConfig.MIN_TRACKED_PAUSE_MS,
+            )
+
+            val telemetry = TelemetryEngine.analyze(
+                transcript = prompt.sampleTranscript,
+                elapsedSeconds = 0,
+                measuredLongestPauseMs = null,
+                isSampleSpeech = true,
+                sampleDurationSeconds = prompt.sampleDurationSeconds,
+                sampleLongestPauseMs = prompt.sampleLongestPauseMs,
+            )
+            assertTrue(
+                "Expected messy sample speech for ${prompt.track} to contain >= 4 fillers, got ${telemetry.fillerCount}",
+                telemetry.fillerCount >= 4,
+            )
+            assertEquals(
+                "Sum of per-word filler breakdown must equal total fillerCount for ${prompt.track}",
+                telemetry.fillerCount,
+                telemetry.fillerCountsByWord.values.sum(),
+            )
+            assertEquals(prompt.sampleLongestPauseMs, telemetry.longestPauseMs)
+            assertEquals(prompt.sampleDurationSeconds, telemetry.durationSeconds)
+        }
+    }
+
+    /**
+     * Verifies Sales sample speech computes on-target WPM (125-155), exact filler breakdown, and steady pause.
+     */
+    @Test
+    fun `sales sample speech computes on-target wpm and per-word filler breakdown`() {
+        val salesPrompt = PromptCatalog.getPromptForTrack(CareerTrack.SALES)
+        val telemetry = TelemetryEngine.analyze(
+            transcript = salesPrompt.sampleTranscript,
+            elapsedSeconds = salesPrompt.sampleDurationSeconds,
+            measuredLongestPauseMs = salesPrompt.sampleLongestPauseMs,
+            isSampleSpeech = true,
+            sampleDurationSeconds = salesPrompt.sampleDurationSeconds,
+            sampleLongestPauseMs = salesPrompt.sampleLongestPauseMs,
+        )
+
+        assertTrue("Expected at least 35 words", telemetry.wordCount >= 35)
+        assertTrue(
+            "Expected WPM inside 125..155 range, was ${telemetry.wordsPerMinute}",
+            telemetry.wordsPerMinute in AppConfig.TARGET_WPM_MIN..AppConfig.TARGET_WPM_MAX,
+        )
+        assertEquals(PaceStatus.ON_TARGET, telemetry.paceStatus)
+        assertTrue(telemetry.fillerCountsByWord.containsKey("you know"))
+        assertTrue(telemetry.fillerCountsByWord.containsKey("basically"))
+        assertTrue(telemetry.isPauseSteady)
+    }
+
+    /**
+     * Verifies whole-word and whole-phrase matching counts exact configured fillers while ignoring
+     * substrings inside legitimate workplace vocabulary ("umbrella", "summary", "liked", "like-minded").
+     */
+    @Test
+    fun `whole word filler matching computes exact breakdown and ignores substring false positives`() {
+        val transcript =
+            "Um, our umbrella summary liked like-minded teams, uh, you know, like we basically and actually shipped, um, fast!"
+        val occurrences = TelemetryEngine.detectFillers(transcript)
+        val breakdown = TelemetryEngine.computeFillerBreakdown(occurrences)
+
+        assertEquals(7, occurrences.size)
+        assertEquals(2, breakdown["um"])
+        assertEquals(1, breakdown["you know"])
+        assertEquals(1, breakdown["basically"])
+        assertEquals(1, breakdown["actually"])
+        assertEquals(1, breakdown["like"])
+        assertEquals(1, breakdown["uh"])
+    }
+
+    /**
+     * Verifies pace classification flags RUSHING at or above AppConfig.RUSHING_WPM_THRESHOLD (170).
+     */
+    @Test
+    fun `rushing threshold and pace classification work deterministically`() {
+        assertEquals(PaceStatus.TOO_SLOW, TelemetryEngine.classifyPace(110))
+        assertEquals(PaceStatus.ON_TARGET, TelemetryEngine.classifyPace(125))
+        assertEquals(PaceStatus.ON_TARGET, TelemetryEngine.classifyPace(155))
+        assertEquals(PaceStatus.SLIGHTLY_FAST, TelemetryEngine.classifyPace(162))
+        assertEquals(PaceStatus.RUSHING, TelemetryEngine.classifyPace(AppConfig.RUSHING_WPM_THRESHOLD))
+    }
+
+    /**
+     * Verifies clean filler-free transcript reports zero fillers and flags pauses > 2500ms as non-steady.
+     */
+    @Test
+    fun `clean executive transcript reports zero fillers and non-steady long pause`() {
+        val cleanText =
+            "Our platform saves your Mumbai finance team fourteen hours weekly on GST reconciliation. Locking the annual renewal today protects your onboarding tier."
+        val telemetry = TelemetryEngine.analyze(
+            transcript = cleanText,
+            elapsedSeconds = 11,
+            measuredLongestPauseMs = 3_100L,
+            isSampleSpeech = false,
+        )
+
+        assertEquals(0, telemetry.fillerCount)
+        assertTrue(telemetry.fillerCountsByWord.isEmpty())
+        assertNull(telemetry.topFillerWord)
+        assertEquals(3_100L, telemetry.longestPauseMs)
+        assertEquals(3.1, telemetry.longestPauseSeconds, 0.01)
+        assertFalse(telemetry.isPauseSteady)
+    }
+
+    /**
+     * Verifies RmsPauseTracker measures hesitation pauses >= 350ms, ignores brief < 350ms micro-gaps,
+     * retains the maximum pause across multiple utterances, and clears state on reset().
+     */
+    @Test
+    fun `rms pause tracker measures valid hesitation gaps and ignores micro-silences`() {
+        val tracker = RmsPauseTracker()
+
+        assertNull(tracker.onRmsFrame(rmsdB = 0.5f, nowElapsedMs = 1_000L))
+        assertNull(tracker.onRmsFrame(rmsdB = 6.0f, nowElapsedMs = 2_500L))
+        assertEquals(0L, tracker.getLongestPauseMs())
+
+        assertNull(tracker.onRmsFrame(rmsdB = 0.2f, nowElapsedMs = 2_600L))
+        assertNull(tracker.onRmsFrame(rmsdB = 5.5f, nowElapsedMs = 2_800L))
+        assertEquals(0L, tracker.getLongestPauseMs())
+
+        assertNull(tracker.onRmsFrame(rmsdB = 0.0f, nowElapsedMs = 3_000L))
+        val firstPause = tracker.onRmsFrame(rmsdB = 7.2f, nowElapsedMs = 4_450L)
+        assertEquals(1_450L, firstPause)
+        assertEquals(1_450L, tracker.getLongestPauseMs())
+
+        tracker.onSpeechEnded(nowElapsedMs = 5_000L)
+        val secondPause = tracker.onSpeechStarted(nowElapsedMs = 5_600L)
+        assertEquals(600L, secondPause)
+        assertEquals(1_450L, tracker.getLongestPauseMs())
+
+        tracker.reset()
+        assertEquals(0L, tracker.getLongestPauseMs())
+    }
+
+    /**
+     * Verifies StreakStore.computeNextStreak enforces once-per-calendar-day increments, consecutive
+     * day increments, and reset-to-1 when more than 1 calendar day was missed.
+     */
+    @Test
+    fun `streak store increments once per calendar day and resets after missed days`() {
+        val today = LocalDate.of(2026, 11, 27)
+
+        // First ever completion -> streak 1
+        val first = StreakStore.computeNextStreak(
+            currentStreak = 0,
+            lastCompletedDateIso = null,
+            today = today,
+        )
+        assertEquals(1, first.streakDays)
+        assertEquals("2026-11-27", first.lastCompletedDate)
+        assertTrue(first.incrementedToday)
+
+        // Second completion on same day -> stays 1, incrementedToday = false
+        val sameDay = StreakStore.computeNextStreak(
+            currentStreak = 4,
+            lastCompletedDateIso = "2026-11-27",
+            today = today,
+        )
+        assertEquals(4, sameDay.streakDays)
+        assertFalse(sameDay.incrementedToday)
+
+        // Consecutive calendar day -> increments to 5
+        val consecutive = StreakStore.computeNextStreak(
+            currentStreak = 4,
+            lastCompletedDateIso = "2026-11-26",
+            today = today,
+        )
+        assertEquals(5, consecutive.streakDays)
+        assertTrue(consecutive.incrementedToday)
+
+        // Missed > 1 day -> resets cleanly to 1
+        val missed = StreakStore.computeNextStreak(
+            currentStreak = 9,
+            lastCompletedDateIso = "2026-11-24",
+            today = today,
+        )
+        assertEquals(1, missed.streakDays)
+        assertTrue(missed.incrementedToday)
+    }
+
+    /**
+     * Verifies API 33+ en-IN STT config constants, per-track DOMAIN_BIASING_STRINGS,
+     * SpeechCaptureManager.selectBestHypothesis confidence scoring, and SpeechModelHelper locale matching.
+     */
+    @Test
+    fun `api 33 stt config confidence selection and locale matching work accurately`() {
+        assertEquals("en-IN", AppConfig.STT_DEFAULT_LOCALE)
+        assertEquals(60_000, AppConfig.STT_SEGMENT_MIN_LENGTH_MS)
+        assertEquals(3, AppConfig.STT_MAX_RESULTS)
+        assertEquals(250L, AppConfig.STT_RESTART_DELAY_MS)
+        assertTrue(AppConfig.STT_ENABLE_SEGMENTED_SESSION)
+
+        for (track in CareerTrack.entries) {
+            val biasing = AppConfig.DOMAIN_BIASING_STRINGS[track]
+            assertNotNull("Missing biasing strings for $track", biasing)
+            assertTrue("Biasing list too small for $track", (biasing?.size ?: 0) >= 4)
+        }
+
+        val selected = SpeechCaptureManager.selectBestHypothesis(
+            results = listOf("sass arr billing", "SaaS ARR quarterly billing", "saw a r billing"),
+            confidenceScores = floatArrayOf(0.62f, 0.94f, 0.41f),
+        )
+        assertEquals("SaaS ARR quarterly billing", selected)
+
+        val fallbackFirst = SpeechCaptureManager.selectBestHypothesis(
+            results = listOf("   ", "Mumbai GST renewal"),
+            confidenceScores = null,
+        )
+        assertEquals("Mumbai GST renewal", fallbackFirst)
+
+        assertTrue(SpeechModelHelper.matchesLocale(listOf("en-US", "en_IN"), "en-IN"))
+        assertFalse(SpeechModelHelper.matchesLocale(listOf("en-US", "hi-IN"), "en-IN"))
+    }
+
+    /**
+     * Verifies Gemini 4 GenerationConfig enforces ThinkingLevel.LOW, sets application/json + schema,
+     * completely omits temperature/topP/topK, and exposes AppConfig.COACH_SYSTEM_INSTRUCTION.
+     */
+    @Test
+    fun `gemini 4 generation config enforces thinking level low and omits sampling params`() {
+        assertEquals(ThinkingLevel.LOW, AppConfig.DEFAULT_THINKING_LEVEL)
+        assertTrue(AppConfig.COACH_SYSTEM_INSTRUCTION.contains("SpeakStreak_Coach_v1"))
+        assertTrue(AppConfig.COACH_SYSTEM_INSTRUCTION.contains("clarity_score"))
+        assertTrue(AppConfig.COACH_SYSTEM_INSTRUCTION.contains("rewritten_answer"))
+
+        val config = CoachingSchemaFactory.createGenerationConfig()
+        assertNotNull(config)
+        val temperatureField = config.javaClass.getDeclaredField("temperature").apply { isAccessible = true }
+        val topPField = config.javaClass.getDeclaredField("topP").apply { isAccessible = true }
+        val topKField = config.javaClass.getDeclaredField("topK").apply { isAccessible = true }
+        val mimeField = config.javaClass.getDeclaredField("responseMimeType").apply { isAccessible = true }
+        val schemaField = config.javaClass.getDeclaredField("responseSchema").apply { isAccessible = true }
+        val thinkingField = config.javaClass.getDeclaredField("thinkingConfig").apply { isAccessible = true }
+
+        assertNull("temperature must be omitted", temperatureField.get(config))
+        assertNull("topP must be omitted", topPField.get(config))
+        assertNull("topK must be omitted", topKField.get(config))
+        assertEquals("application/json", mimeField.get(config))
+        assertNotNull(schemaField.get(config))
+        assertNotNull(thinkingField.get(config))
+
+        val salesPrompt = PromptCatalog.getPromptForTrack(CareerTrack.SALES)
+        val telemetry = TelemetryEngine.analyze(
+            transcript = salesPrompt.sampleTranscript,
+            elapsedSeconds = salesPrompt.sampleDurationSeconds,
+            measuredLongestPauseMs = salesPrompt.sampleLongestPauseMs,
+            isSampleSpeech = true,
+        )
+        val client = GeminiCoachClient()
+        val groundedPrompt = client.buildGroundedPrompt(
+            drillPrompt = salesPrompt,
+            transcript = salesPrompt.sampleTranscript,
+            telemetry = telemetry,
+        )
+        assertTrue(groundedPrompt.contains("clarity_score"))
+        assertTrue(groundedPrompt.contains("framework_breakdown"))
+    }
+
+    /**
+     * Verifies SpeakStreakLogger strips inline data URIs and redacts API keys/tokens.
+     */
+    @Test
+    fun `logger sanitizes inline data and redacts keys`() {
+        val raw = "audio=data:audio/wav;base64,UklGRiQAAABXQVZF key=AIzaSy1234567890abcdefghijk token=secret123"
+        val sanitized = SpeakStreakLogger.sanitize(raw)
+
+        assertTrue(sanitized.contains("[INLINE_DATA_STRIPPED]"))
+        assertTrue(sanitized.contains("[REDACTED_API_KEY]"))
+        assertFalse(sanitized.contains("AIzaSy"))
+        assertFalse(sanitized.contains("secret123"))
+    }
+}

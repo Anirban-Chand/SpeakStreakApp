@@ -1,0 +1,304 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Track Selection — SpeakStreak</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="ac4615d4e8712f12===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#A683FB',
+        'on-primary': '#0C0524',
+        'secondary': '#FF8AAF',
+        'on-secondary': '#0C0524',
+        'tertiary': '#6366F1',
+        'on-tertiary': '#070707',
+        'neutral': '#0C0524',
+        'on-neutral': '#F8F7FC',
+        'surface': '#1C113B',
+        'surface-elevated': '#26184F',
+        'on-surface': '#F8F7FC',
+        'on-surface-muted': '#B8B0D0',
+        'border-subtle': '#342466',
+        'success': '#34D399',
+        'warning': '#FBBF24',
+        'error': '#FB7185',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'xxl': '32px',
+      },
+      fontFamily: {
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-display': ['32px', { lineHeight: '1.15', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '1.25', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '1.3', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '1.5', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '1.5', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '1.4', letterSpacing: '0.01em', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '1.2', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '1.2', letterSpacing: '0.03em', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '1.2', letterSpacing: '0.05em', fontWeight: '600' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-neutral text-on-surface font-body antialiased">
+  <div class="min-h-screen w-full max-w-md mx-auto bg-neutral flex flex-col justify-between px-base pt-xl pb-xl gap-md">
+
+    <!-- Top App Bar -->
+    <header class="flex items-center justify-between gap-sm">
+      <div class="flex items-center gap-sm">
+        <div class="w-9 h-9 rounded-md bg-surface-elevated border border-border-subtle flex items-center justify-center">
+          <span class="material-symbols-outlined text-primary text-xl" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">graphic_eq</span>
+        </div>
+        <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">SpeakStreak</h1>
+      </div>
+
+      <!-- COMPONENT: badge-numeric -->
+      <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center gap-xs bg-surface border border-border-subtle text-on-surface rounded-full px-md py-xs">
+        <span class="material-symbols-outlined text-secondary text-base" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">local_fire_department</span>
+        <span class="font-label text-label-md tabular-nums" data-design-text-token="label-md">5-Day Streak</span>
+      </span>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex flex-col gap-md flex-1">
+
+      <!-- Compact Daily Hero Card -->
+      <section aria-label="Daily Drill Overview">
+        <!-- COMPONENT: card-action -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface text-on-surface border border-border-subtle rounded-xl p-base flex flex-col gap-xs">
+          <header class="flex items-center justify-between gap-sm">
+            <h2 class="font-headline text-headline-md text-on-surface text-balance" data-design-text-token="headline-md">60-Second Workplace Rep</h2>
+            <span class="inline-flex items-center gap-xs bg-surface-elevated border border-border-subtle text-primary rounded-full px-sm py-xs shrink-0">
+              <span class="material-symbols-outlined text-sm" aria-hidden="true">mic</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">On-Device Audio</span>
+            </span>
+          </header>
+          <p class="font-body text-body-sm text-on-surface-muted text-pretty" data-design-text-token="body-sm">
+            Pick a career track below to practice crisp executive framing under a 60s timer.
+          </p>
+        </article>
+      </section>
+
+      <!-- 6 Career Track Bento Grid (2 columns) -->
+      <section aria-label="Career Tracks" class="flex flex-col gap-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Choose Your Track</h2>
+          <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">6 tracks</span>
+        </div>
+
+        <div id="track-grid" class="grid grid-cols-2 gap-md items-stretch">
+          <!-- Sales (Active by default) -->
+          <button type="button" data-track="sales" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" aria-pressed="true" class="track-tile text-left bg-surface-elevated text-on-surface border-2 border-tertiary rounded-xl p-base flex flex-col justify-between gap-sm transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <div class="flex items-center justify-between w-full">
+              <span class="material-symbols-outlined text-primary text-2xl" aria-hidden="true">trending_up</span>
+              <span class="track-dot w-2 h-2 rounded-full bg-tertiary" aria-hidden="true"></span>
+            </div>
+            <div>
+              <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Sales</h3>
+              <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Objection handling</p>
+            </div>
+          </button>
+
+          <!-- HR -->
+          <button type="button" data-track="hr" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" aria-pressed="false" class="track-tile text-left bg-surface text-on-surface border border-border-subtle rounded-xl p-base flex flex-col justify-between gap-sm transition-colors duration-150 hover:bg-surface-elevated focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <div class="flex items-center justify-between w-full">
+              <span class="material-symbols-outlined text-on-surface-muted text-2xl" aria-hidden="true">groups</span>
+              <span class="track-dot w-2 h-2 rounded-full bg-tertiary hidden" aria-hidden="true"></span>
+            </div>
+            <div>
+              <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">HR</h3>
+              <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Team escalations</p>
+            </div>
+          </button>
+
+          <!-- Finance -->
+          <button type="button" data-track="finance" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" aria-pressed="false" class="track-tile text-left bg-surface text-on-surface border border-border-subtle rounded-xl p-base flex flex-col justify-between gap-sm transition-colors duration-150 hover:bg-surface-elevated focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <div class="flex items-center justify-between w-full">
+              <span class="material-symbols-outlined text-on-surface-muted text-2xl" aria-hidden="true">account_balance</span>
+              <span class="track-dot w-2 h-2 rounded-full bg-tertiary hidden" aria-hidden="true"></span>
+            </div>
+            <div>
+              <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Finance</h3>
+              <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Budget defense</p>
+            </div>
+          </button>
+
+          <!-- Healthcare -->
+          <button type="button" data-track="healthcare" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" aria-pressed="false" class="track-tile text-left bg-surface text-on-surface border border-border-subtle rounded-xl p-base flex flex-col justify-between gap-sm transition-colors duration-150 hover:bg-surface-elevated focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <div class="flex items-center justify-between w-full">
+              <span class="material-symbols-outlined text-on-surface-muted text-2xl" aria-hidden="true">medical_services</span>
+              <span class="track-dot w-2 h-2 rounded-full bg-tertiary hidden" aria-hidden="true"></span>
+            </div>
+            <div>
+              <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Healthcare</h3>
+              <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Patient updates</p>
+            </div>
+          </button>
+
+          <!-- Ops -->
+          <button type="button" data-track="ops" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" aria-pressed="false" class="track-tile text-left bg-surface text-on-surface border border-border-subtle rounded-xl p-base flex flex-col justify-between gap-sm transition-colors duration-150 hover:bg-surface-elevated focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <div class="flex items-center justify-between w-full">
+              <span class="material-symbols-outlined text-on-surface-muted text-2xl" aria-hidden="true">local_shipping</span>
+              <span class="track-dot w-2 h-2 rounded-full bg-tertiary hidden" aria-hidden="true"></span>
+            </div>
+            <div>
+              <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Ops</h3>
+              <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Vendor delays</p>
+            </div>
+          </button>
+
+          <!-- Tech -->
+          <button type="button" data-track="tech" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" aria-pressed="false" class="track-tile text-left bg-surface text-on-surface border border-border-subtle rounded-xl p-base flex flex-col justify-between gap-sm transition-colors duration-150 hover:bg-surface-elevated focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <div class="flex items-center justify-between w-full">
+              <span class="material-symbols-outlined text-on-surface-muted text-2xl" aria-hidden="true">terminal</span>
+              <span class="track-dot w-2 h-2 rounded-full bg-tertiary hidden" aria-hidden="true"></span>
+            </div>
+            <div>
+              <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Tech</h3>
+              <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Incident debrief</p>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- Selected Drill Preview Card -->
+      <section aria-label="Selected Drill Prompt">
+        <!-- COMPONENT: card-elevated -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-on-surface border border-border-subtle rounded-xl p-base flex flex-col gap-sm">
+          <header class="flex items-center justify-between gap-sm">
+            <span id="prompt-track-label" class="font-label text-label-md text-primary" data-design-text-token="label-md">Sales · Today&#39;s Prompt</span>
+            <span id="prompt-framework-badge" class="font-label text-label-sm bg-tertiary text-on-tertiary rounded-full px-md py-xs" data-design-text-token="label-sm">PREP</span>
+          </header>
+          <p id="prompt-text" class="font-body text-body-md text-on-surface text-pretty" data-design-text-token="body-md">
+            Your Mumbai enterprise client says your SaaS renewal quote exceeds their Q4 budget. Defend the ROI clearly in 60 seconds.
+          </p>
+        </article>
+      </section>
+
+    </main>
+
+    <!-- Sticky Thumb-Zone Primary CTA -->
+    <footer class="pt-xs">
+      <!-- COMPONENT: button-primary -->
+      <a href="../drill-recorder/DrillRecorderScreen.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-sm bg-primary text-on-primary rounded-full px-xl py-base min-h-12 font-label text-label-lg transition-opacity duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">play_arrow</span>
+        <span data-design-text-token="label-lg">Start 60s Drill</span>
+      </a>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      const tracks = {
+        sales: {
+          label: "Sales · Today's Prompt",
+          framework: "PREP",
+          prompt: "Your Mumbai enterprise client says your SaaS renewal quote exceeds their Q4 budget. Defend the ROI clearly in 60 seconds."
+        },
+        hr: {
+          label: "HR · Today's Prompt",
+          framework: "STAR",
+          prompt: "A Pune hiring manager escalated a delayed offer letter to leadership. Explain the root cause and next steps calmly."
+        },
+        finance: {
+          label: "Finance · Today's Prompt",
+          framework: "PREP",
+          prompt: "Your CFO asks why cloud spend jumped before the Bengaluru product launch. Justify the variance in 60 seconds."
+        },
+        healthcare: {
+          label: "Healthcare · Today's Prompt",
+          framework: "PREP",
+          prompt: "A worried family in Chennai asks why their discharge summary is delayed. Deliver an empathetic, structured update."
+        },
+        ops: {
+          label: "Ops · Today's Prompt",
+          framework: "STAR",
+          prompt: "A key logistics partner in Bhiwandi missed a morning dispatch window. Brief the warehouse lead on your recovery plan."
+        },
+        tech: {
+          label: "Tech · Today's Prompt",
+          framework: "STAR",
+          prompt: "Checkout latency spiked during peak evening traffic. Summarize the mitigation and prevention plan for stakeholders."
+        }
+      };
+
+      const tiles = document.querySelectorAll('.track-tile');
+      const promptLabel = document.getElementById('prompt-track-label');
+      const promptBadge = document.getElementById('prompt-framework-badge');
+      const promptText = document.getElementById('prompt-text');
+
+      tiles.forEach(function (tile) {
+        tile.addEventListener('click', function () {
+          const key = tile.getAttribute('data-track');
+          const data = tracks[key];
+          if (!data) return;
+
+          tiles.forEach(function (t) {
+            t.setAttribute('aria-pressed', 'false');
+            t.classList.remove('bg-surface-elevated', 'border-2', 'border-tertiary');
+            t.classList.add('bg-surface', 'border', 'border-border-subtle');
+            const icon = t.querySelector('.material-symbols-outlined');
+            if (icon) {
+              icon.classList.remove('text-primary');
+              icon.classList.add('text-on-surface-muted');
+            }
+            const dot = t.querySelector('.track-dot');
+            if (dot) dot.classList.add('hidden');
+          });
+
+          tile.setAttribute('aria-pressed', 'true');
+          tile.classList.remove('bg-surface', 'border', 'border-border-subtle');
+          tile.classList.add('bg-surface-elevated', 'border-2', 'border-tertiary');
+          const activeIcon = tile.querySelector('.material-symbols-outlined');
+          if (activeIcon) {
+            activeIcon.classList.remove('text-on-surface-muted');
+            activeIcon.classList.add('text-primary');
+          }
+          const activeDot = tile.querySelector('.track-dot');
+          if (activeDot) activeDot.classList.remove('hidden');
+
+          promptLabel.textContent = data.label;
+          promptBadge.textContent = data.framework;
+          promptText.textContent = data.prompt;
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
