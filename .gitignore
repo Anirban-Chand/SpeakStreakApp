@@ -16,3 +16,9 @@
 local.properties
 .env
 debug.keystore
+
+# Local Firebase, signing, and IDE files
+app/google-services.json
+debug.keystore
+.idea/
+gradle/gradle-daemon-jvm.properties
