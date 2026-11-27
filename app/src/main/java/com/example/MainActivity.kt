@@ -3,43 +3,49 @@
  *
  * Detailed Overview:
  * Single-activity Jetpack Compose entry point kept in the project's base namespace (com.example)
- * for AndroidManifest and resource stability while delegating all feature logic, theming, and
- * navigation to the modular com.speakstreak.app architecture. Strictly enforces Firebase App
- * Check initialization via configureAppCheck(this, intent) before any Compose UI, ViewModel,
- * or Firebase AI Logic call runs.
+ * for AndroidManifest and resource stability while delegating all feature logic, Duolingo theming,
+ * and navigation to the modular com.speakstreak.app architecture:
+ * 1. App Check Bootstrap (CRITICAL): Invokes configureAppCheck(this, intent) strictly FIRST inside
+ *    onCreate() before any Compose UI, ViewModel, or Firebase.ai(...) call runs.
+ * 2. Zero-Recreate Reactive Theme Switching: Observes SpeakStreakViewModel's StateFlow<SpeakStreakUiState>
+ *    and passes uiState.isDarkTheme directly to SpeakStreakTheme—never calling Activity.recreate()
+ *    or AppCompatDelegate.setDefaultNightMode—so Light/Dark toggling is instantaneous and never
+ *    restarts Firebase AI Logic or SpeechRecognizer.
  *
  * Primary Use Cases:
- * 1. App Check Bootstrap: Persists debug token extra synchronously or installs reCAPTCHA on release.
- * 2. Edge-to-Edge Dark Chrome: Configures dark transparent status/navigation bars over #0C0524.
- * 3. Root UI Mount: Renders SpeakStreakTheme { SpeakStreakNavHost() }.
+ * 1. Physical Device & Emulator Attestation: Guarantees DebugAppCheckProviderFactory runs first.
+ * 2. Edge-to-Edge Duolingo Display: Smoothly switches between #131F24 Dark and #FFFFFF Light chrome.
  */
 package com.example
 
-import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.speakstreak.app.firebase.configureAppCheck
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.ui.screens.SpeakStreakNavHost
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
+import com.speakstreak.app.ui.viewmodel.SpeakStreakViewModel
 
 /**
- * Single-activity Android launcher entry point mounting SpeakStreak's modular Compose UI.
+ * Single-activity Android launcher entry point mounting SpeakStreak's reactive Duolingo UI.
  */
 class MainActivity : ComponentActivity() {
 
     /**
-     * Configures Firebase App Check, enables dark edge-to-edge display, and renders SpeakStreakNavHost.
+     * Configures Firebase App Check strictly first, enables edge-to-edge display, and mounts
+     * SpeakStreakTheme + SpeakStreakNavHost driven by reactive Compose StateFlow state.
      *
      * @param savedInstanceState Previously saved instance state bundle, if available.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // STEP 1: Configure Firebase App Check with launch intent before UI/ViewModel/Firebase operations.
+        // STEP 1 (CRITICAL): Configure Firebase App Check before UI, ViewModels, or Firebase.ai(...) calls.
         configureAppCheck(this, intent)
 
         SpeakStreakLogger.logFunctionCall(
@@ -47,16 +53,16 @@ class MainActivity : ComponentActivity() {
             params = mapOf("hasSavedState" to (savedInstanceState != null)),
         )
 
-        // STEP 2: Enable edge-to-edge with dark system bars matching SpeakStreak's #0C0524 canvas.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
+        // STEP 2: Enable full-bleed edge-to-edge display (SpeakStreakTheme dynamically updates bar icon contrast).
+        enableEdgeToEdge()
 
-        // STEP 3: Mount modular SpeakStreak theme and navigation graph.
+        // STEP 3: Mount reactive Duolingo Light/Dark theme + 4-route Navigation Host.
         setContent {
-            SpeakStreakTheme {
-                SpeakStreakNavHost()
+            val viewModel: SpeakStreakViewModel = viewModel()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+            SpeakStreakTheme(isDarkTheme = uiState.isDarkTheme) {
+                SpeakStreakNavHost(viewModel = viewModel)
             }
         }
     }

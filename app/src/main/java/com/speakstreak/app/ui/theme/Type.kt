@@ -1,15 +1,16 @@
 /*
- * Feature: SpeakStreak Typography Scale (Type)
+ * Feature: Duolingo Rounded Bold Typography Scale (Type)
  *
  * Detailed Overview:
- * Configures Material 3 Typography backed by locally bundled Google Fonts (Plus Jakarta Sans
- * for geometric headlines and tabular readouts; Inter for crisp workplace body copy and pill
- * labels) stored in app/src/main/res/font/. Font sizes, line heights, letter spacing, and
- * weights reproduce SpeakStreak's Stitch Tailwind typography tokens faithfully.
+ * Configures SpeakStreak's Material 3 Typography using locally bundled Nunito (rounded geometric
+ * sans-serif matching Duolingo's DIN Next Rounded / Feather Bold character), Plus Jakarta Sans,
+ * and Inter fonts in app/src/main/res/font/. Uses FontWeight.ExtraBold and FontWeight.Bold across
+ * display readouts, lesson unit headers, 3D button labels, and speech bubbles for an unmistakable
+ * tactile Duolingo feel.
  *
  * Primary Use Cases:
- * 1. Tabular Numeric Metrics: Powers the 60s timer display (32sp) and Clarity/Telemetry figures (24sp).
- * 2. Workplace Copy & Badges: Styles scenario prompts, transcripts, rewrites, and pill badges.
+ * 1. Tabular Numeric Readouts: Powers the 60s timer display (34sp ExtraBold) and Clarity/XP stats.
+ * 2. Tactile Buttons & Speech Bubbles: Crisp rounded bold copy across Light and Dark modes.
  */
 package com.speakstreak.app.ui.theme
 
@@ -21,81 +22,97 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-/** Bundled Plus Jakarta Sans family for SpeakStreak headlines and numeric metrics. */
+/** Bundled Nunito rounded geometric font family delivering Duolingo's playful bold aesthetic. */
+val NunitoFontFamily = FontFamily(
+    Font(R.font.nunito, FontWeight.Normal),
+    Font(R.font.nunito, FontWeight.SemiBold),
+    Font(R.font.nunito, FontWeight.Bold),
+    Font(R.font.nunito, FontWeight.ExtraBold),
+)
+
+/** Bundled Plus Jakarta Sans family retained for sharp numeric tabular accents. */
 val PlusJakartaSansFontFamily = FontFamily(
     Font(R.font.plus_jakarta_sans),
 )
 
-/** Bundled Inter family for SpeakStreak readable body copy and label pills. */
+/** Bundled Inter family for crisp auxiliary metadata. */
 val InterFontFamily = FontFamily(
     Font(R.font.inter),
 )
 
 /**
- * Material 3 Typography calibrated to SpeakStreak's Stitch font scale.
+ * Material 3 Typography calibrated to Duolingo's bold rounded hierarchy.
  */
 val SpeakStreakTypography = Typography(
     displaySmall = TextStyle(
-        fontFamily = PlusJakartaSansFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 37.sp,
-        letterSpacing = (-0.64).sp,
+        fontFamily = NunitoFontFamily,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 34.sp,
+        lineHeight = 40.sp,
+        letterSpacing = (-0.4).sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = PlusJakartaSansFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontFamily = NunitoFontFamily,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
-        letterSpacing = (-0.36).sp,
+        letterSpacing = (-0.2).sp,
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = NunitoFontFamily,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = PlusJakartaSansFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = NunitoFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         lineHeight = 23.sp,
-        letterSpacing = (-0.18).sp,
+    ),
+    titleSmall = TextStyle(
+        fontFamily = NunitoFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
     ),
     bodyLarge = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
+        fontFamily = NunitoFontFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.sp,
+        lineHeight = 23.sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 21.sp,
-        letterSpacing = 0.sp,
+        fontFamily = NunitoFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 17.sp,
-        letterSpacing = 0.12.sp,
+        fontFamily = NunitoFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
     ),
     labelLarge = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 17.sp,
-        letterSpacing = 0.14.sp,
+        fontFamily = NunitoFontFamily,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 15.sp,
+        lineHeight = 19.sp,
+        letterSpacing = 0.4.sp,
     ),
     labelMedium = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.36.sp,
+        fontFamily = NunitoFontFamily,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 13.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.35.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = NunitoFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
-        lineHeight = 13.sp,
-        letterSpacing = 0.55.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.4.sp,
     ),
 )

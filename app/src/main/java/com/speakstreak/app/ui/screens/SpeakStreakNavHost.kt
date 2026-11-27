@@ -1,18 +1,18 @@
 /*
- * Feature: SpeakStreak Compose Navigation Host (SpeakStreakNavHost)
+ * Feature: SpeakStreak Duolingo Path Navigation Host (SpeakStreakNavHost)
  *
  * Detailed Overview:
- * Connects SpeakStreak's three Compose screens using Jetpack Navigation Compose backed by a
+ * Connects SpeakStreak's four Compose destinations using Jetpack Navigation Compose backed by a
  * single shared SpeakStreakViewModel exposing one immutable StateFlow<SpeakStreakUiState>:
- * - ROUTE_TRACK_SELECTION ("track_selection"): 6-track Bento picker & scenario preview.
- * - ROUTE_DRILL_RECORDER ("drill_recorder"): 60-second API 33+ speech recorder & sample toggle.
- * - ROUTE_COACHING_RESULT ("coaching_result"): Clarity score, telemetry, rewrite & PREP/STAR breakdown.
+ * - ROUTE_HOME_PATH ("home_path"): Duolingo top-bar Domain Switcher + Unit Header + winding 4-node path.
+ * - ROUTE_SKILL_LESSON ("skill_lesson"): Lesson 1 (Sharp Opener) & Lesson 2 (Cut the Fluff) interactive checks.
+ * - ROUTE_DRILL_RECORDER ("drill_recorder"): Lesson 3 (Voice Drill) & Lesson 4 (Boss Roleplay) 60s STT recorder.
+ * - ROUTE_COACHING_RESULT ("coaching_result"): Dynamic character score reaction + Gemini 4 coaching breakdown.
  *
  * Primary Use Cases:
- * 1. Linear Drill Flow: Track Selection -> Drill Recorder -> Coaching Result (guarded against
- *    blank transcripts before navigating).
- * 2. Clean Backstack Loops: "Pick Track" pops cleanly to Track Selection; "Retry Drill" prepares
- *    a fresh 60s rep and pops cleanly to Drill Recorder without stacking duplicate screens.
+ * 1. Archetype Routing: Routes SHARP_OPENER / CUT_THE_FLUFF nodes to InteractiveSkillLessonScreen
+ *    and VOICE_DRILL / BOSS_ROLEPLAY nodes to DrillRecorderScreen.
+ * 2. Audio Hygiene: Stops CharacterVoicePlayer cleanly whenever popping or advancing routes.
  */
 package com.speakstreak.app.ui.screens
 
@@ -25,21 +25,25 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.speakstreak.app.logging.SpeakStreakLogger
+import com.speakstreak.app.model.LessonType
 import com.speakstreak.app.ui.viewmodel.SpeakStreakViewModel
 
-/** Unique Navigation route for TrackSelectionScreen. */
-const val ROUTE_TRACK_SELECTION = "track_selection"
+/** Unique Navigation route for HomePathScreen. */
+const val ROUTE_HOME_PATH = "home_path"
 
-/** Unique Navigation route for DrillRecorderScreen. */
+/** Unique Navigation route for InteractiveSkillLessonScreen (Lessons 1 & 2). */
+const val ROUTE_SKILL_LESSON = "skill_lesson"
+
+/** Unique Navigation route for DrillRecorderScreen (Lessons 3 & 4). */
 const val ROUTE_DRILL_RECORDER = "drill_recorder"
 
 /** Unique Navigation route for CoachingResultScreen. */
 const val ROUTE_COACHING_RESULT = "coaching_result"
 
 /**
- * Root Navigation Compose host coordinating screen transitions and single StateFlow state.
+ * Root Navigation Compose host coordinating all 4 Duolingo path screens and shared StateFlow state.
  *
- * @param viewModel Shared SpeakStreakViewModel instance scoped to the hosting Activity.
+ * @param viewModel Shared SpeakStreakViewModel scoped to MainActivity.
  */
 @Composable
 fun SpeakStreakNavHost(
@@ -54,19 +58,59 @@ fun SpeakStreakNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = ROUTE_TRACK_SELECTION,
+        startDestination = ROUTE_HOME_PATH,
     ) {
-        composable(ROUTE_TRACK_SELECTION) {
-            TrackSelectionScreen(
+        composable(ROUTE_HOME_PATH) {
+            HomePathScreen(
                 uiState = uiState,
                 onSelectTrack = viewModel::selectTrack,
-                onStartDrill = {
+                onToggleTheme = viewModel::toggleTheme,
+                onSelectLesson = { lesson ->
                     SpeakStreakLogger.logFunctionCall(
-                        fn = "SpeakStreakNavHost.navigateToDrillRecorder",
-                        params = mapOf("track" to uiState.selectedTrack.name),
+                        fn = "SpeakStreakNavHost.onSelectLesson",
+                        params = mapOf(
+                            "lessonId" to lesson.id,
+                            "lessonType" to lesson.type.name,
+                        ),
                     )
-                    viewModel.prepareFreshDrill()
-                    navController.navigate(ROUTE_DRILL_RECORDER)
+                    viewModel.openLesson(lesson)
+                    when (lesson.type) {
+                        LessonType.SHARP_OPENER,
+                        LessonType.CUT_THE_FLUFF,
+                        -> navController.navigate(ROUTE_SKILL_LESSON)
+
+                        LessonType.VOICE_DRILL,
+                        LessonType.BOSS_ROLEPLAY,
+                        -> navController.navigate(ROUTE_DRILL_RECORDER)
+                    }
+                },
+                onSpeakPepTalk = viewModel::toggleCharacterVoice,
+            )
+        }
+
+        composable(ROUTE_SKILL_LESSON) {
+            InteractiveSkillLessonScreen(
+                uiState = uiState,
+                onBack = {
+                    SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.popFromSkillLesson")
+                    viewModel.stopCharacterVoice()
+                    navController.popBackStack()
+                },
+                onToggleCharacterVoice = {
+                    val lesson = uiState.activeLesson
+                    viewModel.toggleCharacterVoice(
+                        text = lesson.characterPromptLine,
+                        character = lesson.character,
+                    )
+                },
+                onSelectOption = viewModel::selectMultipleChoiceOption,
+                onToggleWordChip = viewModel::toggleWordChip,
+                onSubmitCheck = viewModel::submitSkillCheck,
+                onRetryCheck = viewModel::retrySkillCheck,
+                onContinueAfterPass = {
+                    SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.continueAfterSkillPass")
+                    viewModel.stopCharacterVoice()
+                    navController.popBackStack(ROUTE_HOME_PATH, inclusive = false)
                 },
             )
         }
@@ -75,8 +119,16 @@ fun SpeakStreakNavHost(
             DrillRecorderScreen(
                 uiState = uiState,
                 onBack = {
-                    SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.popToTrackSelection")
+                    SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.popFromDrillRecorder")
+                    viewModel.stopRecording()
+                    viewModel.stopCharacterVoice()
                     navController.popBackStack()
+                },
+                onToggleCharacterVoice = {
+                    viewModel.toggleCharacterVoice(
+                        text = uiState.activePrompt.scenarioText,
+                        character = uiState.activeLesson.character,
+                    )
                 },
                 onStartRecording = viewModel::startRecording,
                 onStopRecording = viewModel::stopRecording,
@@ -86,7 +138,10 @@ fun SpeakStreakNavHost(
                 onGetCoaching = {
                     SpeakStreakLogger.logFunctionCall(
                         fn = "SpeakStreakNavHost.navigateToCoachingResult",
-                        params = mapOf("wordCount" to uiState.wordCount),
+                        params = mapOf(
+                            "lessonId" to uiState.activeLesson.id,
+                            "wordCount" to uiState.wordCount,
+                        ),
                     )
                     if (viewModel.requestGeminiCoaching()) {
                         navController.navigate(ROUTE_COACHING_RESULT)
@@ -99,20 +154,25 @@ fun SpeakStreakNavHost(
             CoachingResultScreen(
                 streakDays = uiState.streakDays,
                 coachingState = uiState.coachingState,
+                isCharacterSpeaking = uiState.isCharacterSpeaking,
                 onBack = {
                     SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.popToDrillRecorder")
+                    viewModel.stopCharacterVoice()
                     navController.popBackStack()
                 },
-                onPickTrack = {
-                    SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.pickTrack")
-                    navController.popBackStack(ROUTE_TRACK_SELECTION, inclusive = false)
+                onContinuePath = {
+                    SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.continueToHomePath")
+                    viewModel.stopCharacterVoice()
+                    navController.popBackStack(ROUTE_HOME_PATH, inclusive = false)
                 },
                 onRetryDrill = {
                     SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.retryDrill")
+                    viewModel.stopCharacterVoice()
                     viewModel.prepareFreshDrill()
                     navController.popBackStack(ROUTE_DRILL_RECORDER, inclusive = false)
                 },
                 onRetryCoaching = viewModel::retryLastCoachingRequest,
+                onSpeakReaction = viewModel::toggleCharacterVoice,
             )
         }
     }

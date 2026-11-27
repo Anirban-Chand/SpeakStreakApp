@@ -1,29 +1,54 @@
 <resources>
     <string name="app_name">SpeakStreak</string>
 
-    <!-- Common / Top Bar -->
+    <!-- Top Bar & Domain Switcher -->
+    <string name="streak_count_short_format">%1$d</string>
+    <string name="xp_count_short_format">%1$d XP</string>
     <string name="streak_badge_format">%1$d-Day Streak</string>
     <string name="streak_badge_incremented_format">%1$d-Day Streak +1</string>
-    <string name="cd_brand_logo">SpeakStreak audio waveform logo</string>
-    <string name="cd_streak_flame">Daily speaking streak flame</string>
-    <string name="cd_back_to_tracks">Back to Track Selection</string>
-    <string name="cd_back_to_recorder">Back to Drill Recorder</string>
+    <string name="domain_switcher_sheet_title">Choose Workplace Course</string>
+    <string name="domain_switcher_sheet_subtitle">Switch career tracks anytime—your progress &amp; crowns stay saved</string>
+    <string name="domain_progress_format">%1$d / %2$d lessons</string>
+    <string name="domain_crown_unlocked">Crowned</string>
+    <string name="cd_domain_switcher_button">Switch career track course, currently %1$s</string>
+    <string name="cd_streak_flame">Daily speaking streak</string>
+    <string name="cd_xp_bolt">Total XP earned</string>
+    <string name="cd_toggle_theme_to_light">Switch to Light theme</string>
+    <string name="cd_toggle_theme_to_dark">Switch to Dark theme</string>
+    <string name="cd_back_to_path">Back to Lesson Path</string>
+    <string name="cd_back_to_recorder">Back to Voice Drill</string>
+    <string name="cd_speak_character_line">Listen to %1$s speak in Indian English</string>
+    <string name="cd_stop_character_line">Stop character voice playback</string>
 
-    <!-- Track Selection Screen -->
-    <string name="hero_card_title">60-Second Workplace Rep</string>
-    <string name="hero_badge_on_device_audio">On-Device Audio</string>
-    <string name="hero_card_subtitle">Pick a career track below to practice crisp executive framing under a 60s timer.</string>
-    <string name="section_choose_track">Choose Your Track</string>
-    <string name="tracks_count_label">6 tracks</string>
-    <string name="prompt_track_label_format">%1$s · Today\'s Prompt</string>
-    <string name="cta_start_drill">Start 60s Drill</string>
-    <string name="cd_mic_badge">On-device microphone</string>
-    <string name="cd_play_arrow">Start drill</string>
+    <!-- Winding 4-Lesson Home Path Screen -->
+    <string name="unit_header_badge_format">UNIT %1$d · %2$s</string>
+    <string name="unit_progress_format">%1$d/%2$d COMPLETED</string>
+    <string name="path_start_pill">START</string>
+    <string name="path_replay_pill">PRACTICE</string>
+    <string name="path_xp_pill_format">+%1$d XP</string>
+    <string name="path_crown_badge">BOSS CROWN</string>
+    <string name="path_demo_hint">Tap any node on the path to jump straight in</string>
 
-    <!-- Drill Recorder Screen -->
-    <string name="recorder_title_format">%1$s · 60s Drill</string>
+    <!-- Interactive Skill Lessons (Lesson 1 & Lesson 2) -->
+    <string name="lesson_step_badge_format">LESSON %1$d OF %2$d · +%3$d XP</string>
+    <string name="skill_opener_instruction">Select the sharpest executive opening</string>
+    <string name="skill_fluff_instruction">Tap every weak filler chip to strike it out</string>
+    <string name="skill_fluff_preview_label">Your Trimmed Executive Line</string>
+    <string name="skill_fluff_remaining_hint_format">Strike out %1$d filler chips</string>
+    <string name="cta_check_answer">CHECK</string>
+    <string name="cta_continue_path">CONTINUE</string>
+    <string name="cta_try_again">TRY AGAIN</string>
+    <string name="banner_nice_title">Nice!</string>
+    <string name="banner_almost_title">Almost!</string>
+    <string name="banner_xp_earned_format">+%1$d XP</string>
+    <string name="fluff_success_feedback_format">Pure signal: \"%1$s\"</string>
+    <string name="fluff_wrong_feedback">Make sure ONLY filler words (um, uh, basically, actually, like, you know) are struck out—keep every core fact intact!</string>
+
+    <!-- Drill Recorder Screen (Lesson 3 & Lesson 4) -->
+    <string name="recorder_title_voice_format">%1$s · Voice Drill</string>
+    <string name="recorder_title_boss_format">%1$s · Boss Roleplay</string>
     <string name="scenario_prompt_label">Scenario Prompt</string>
-    <string name="timer_sublabel_remaining">remaining</string>
+    <string name="timer_sublabel_remaining">sec left</string>
     <string name="status_listening">Listening on-device • ₹0 cloud audio</string>
     <string name="status_ready">Ready • Tap mic or load sample</string>
     <string name="status_paused">Paused • Tap mic to resume</string>
@@ -32,17 +57,16 @@
     <string name="status_permission_needed">Mic permission needed • Or try sample speech</string>
     <string name="status_recognizer_unavailable">On-device mic unavailable • Edit or try sample</string>
     <string name="status_no_speech_detected">No speech heard • Tap mic to retry</string>
-    <string name="live_transcript_label">Live Transcript</string>
+    <string name="live_transcript_label">Your Spoken Response</string>
     <string name="word_count_format">%1$d words</string>
     <string name="live_fillers_badge_format">%1$d fillers</string>
-    <string name="transcript_placeholder">Tap the mic below and speak your 60-second response, or toggle Try Sample Speech...</string>
+    <string name="transcript_placeholder">Tap the green mic below and speak your 60-second answer, or toggle Try Sample Speech...</string>
     <string name="sample_toggle_title">Try Sample Speech</string>
-    <string name="sample_toggle_description">Load editable transcript for no-mic testing</string>
+    <string name="sample_toggle_description">Load realistic Indian workplace sample for no-mic testing</string>
     <string name="sample_toggle_active_description_format">Loaded %1$ds sample (%2$.1fs pause) • Edit freely above</string>
     <string name="cd_start_recording">Start recording</string>
     <string name="cd_stop_recording">Stop recording</string>
-    <string name="cta_get_coaching">Get Gemini Coaching</string>
-    <string name="cd_sparkles_coaching">AI coaching icon</string>
+    <string name="cta_get_coaching">GET GEMINI COACHING</string>
     <string name="min_words_hint">Speak or enter at least 3 words to unlock coaching</string>
     <string name="model_status_ready">en-IN On-Device Ready</string>
     <string name="model_status_installed">en-IN On-Device Installed</string>
@@ -51,8 +75,11 @@
     <string name="model_status_error_format">en-IN Pack Notice: %1$s</string>
 
     <!-- Coaching Result Screen -->
-    <string name="coaching_screen_title">Coaching</string>
-    <string name="clarity_ring_label">Clarity</string>
+    <string name="coaching_screen_title">Lesson Complete!</string>
+    <string name="coaching_screen_loading_title">Reviewing Rep...</string>
+    <string name="clarity_ring_label">CLARITY</string>
+    <string name="crown_unlocked_banner">UNIT CROWN UNLOCKED!</string>
+    <string name="xp_celebration_format">+%1$d XP EARNED</string>
     <string name="top_fix_label">TOP FIX</string>
     <string name="telemetry_wpm_label">WPM</string>
     <string name="telemetry_wpm_target">125–155</string>
@@ -60,23 +87,22 @@
     <string name="telemetry_wpm_fast">Slow down</string>
     <string name="telemetry_wpm_rushing">Rushing</string>
     <string name="telemetry_fillers_label">Fillers</string>
-    <string name="telemetry_fillers_clean">Clean</string>
+    <string name="telemetry_fillers_clean">Zero Fluff</string>
     <string name="filler_breakdown_chip_format">\"%1$s\" ×%2$d</string>
-    <string name="telemetry_pause_label">Pause</string>
+    <string name="telemetry_pause_label">Max Pause</string>
     <string name="telemetry_pause_steady">Steady</string>
     <string name="telemetry_pause_long">Long gap</string>
     <string name="before_after_title">Before vs. After</string>
-    <string name="executive_polish_badge">Executive Polish</string>
-    <string name="before_take_label">Before (Your Take)</string>
-    <string name="after_rewritten_label">After (Rewritten)</string>
-    <string name="breakdown_title_format">%1$s Breakdown</string>
-    <string name="cta_pick_track">Pick Track</string>
-    <string name="cta_retry_drill">Retry Drill</string>
-    <string name="cd_retry_drill">Retry drill icon</string>
-    <string name="coaching_loading_title">Analyzing your delivery...</string>
-    <string name="coaching_loading_subtitle">Gemini is evaluating clarity, executive framing, and phrasing based strictly on your spoken words.</string>
-    <string name="coaching_error_title">Coaching Unavailable</string>
-    <string name="cta_retry_coaching">Retry Coaching</string>
+    <string name="executive_polish_badge">Gemini 4 Polish</string>
+    <string name="before_take_label">BEFORE (YOUR TAKE)</string>
+    <string name="after_rewritten_label">AFTER (EXECUTIVE REWRITE)</string>
+    <string name="breakdown_title_format">%1$s Framework Breakdown</string>
+    <string name="cta_back_to_path">CONTINUE PATH</string>
+    <string name="cta_retry_drill">PRACTICE AGAIN</string>
+    <string name="coaching_loading_title">Grading your 60s delivery...</string>
+    <string name="coaching_loading_subtitle">Gemini 4 is scoring clarity, executive framing, and phrasing strictly from your spoken facts.</string>
+    <string name="coaching_error_title">Coaching Connection Snag</string>
+    <string name="cta_retry_coaching">RETRY COACHING</string>
     <string name="error_empty_response">Gemini returned an empty coaching response. Please retry.</string>
     <string name="error_timeout">Coaching request timed out. Please check your connection and retry.</string>
 </resources>

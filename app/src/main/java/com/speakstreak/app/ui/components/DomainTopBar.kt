@@ -1,0 +1,417 @@
+/*
+ * Feature: Duolingo Top-Bar Domain Switcher, Streak/XP Counters & Theme Toggle (DomainTopBar)
+ *
+ * Detailed Overview:
+ * Replaces the old landing-page domain grid with Duolingo's clean, iconic top bar:
+ * - Left: Active Workplace Domain Flag/Badge pill (e.g., "💼 Sales ▾") that opens a full Material 3
+ *   ModalBottomSheet (skipPartiallyExpanded = true) listing all 6 workplace domains (Sales, HR,
+ *   Finance, Healthcare, Ops, Tech) with X/4 lesson completion bars and Unit Crown badges.
+ * - Right: Daily Streak flame pill (🔥), cumulative XP bolt counter (⚡), and an instant 48.dp
+ *   Light/Dark Theme toggle button (☀️ / 🌙) driven purely by Compose StateFlow state.
+ *
+ * Primary Use Cases:
+ * 1. One-Tap Course Switching: Switch between all 6 career tracks without leaving HomePathScreen.
+ * 2. Persistent Motivation HUD: Keeps Streak, XP, and Theme toggle visible above the path.
+ */
+package com.speakstreak.app.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.speakstreak.app.config.AppConfig
+import com.speakstreak.app.data.LessonCatalog
+import com.speakstreak.app.data.ProgressStore
+import com.speakstreak.app.model.CareerTrack
+import com.speakstreak.app.model.DomainUnitMeta
+import com.speakstreak.app.ui.theme.SpeakStreakTheme
+
+/**
+ * Duolingo-style top bar featuring the left Domain Switcher pill + ModalBottomSheet and right
+ * Streak, XP, and Light/Dark theme controls.
+ *
+ * @param selectedTrack Currently active CareerTrack.
+ * @param streakDays Persisted daily speaking streak count.
+ * @param totalXp Cumulative earned XP.
+ * @param completedLessonIds Set of completed lesson IDs across all 6 tracks.
+ * @param isDarkTheme True when Dark theme (#131F24) is active; false for Light (#FFFFFF).
+ * @param onSelectTrack Callback invoked when the user chooses a CareerTrack in the switcher sheet.
+ * @param onToggleTheme Callback invoked when the user taps the ☀️ / 🌙 button.
+ * @param modifier Optional Compose Modifier.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DomainTopBar(
+    selectedTrack: CareerTrack,
+    streakDays: Int,
+    totalXp: Int,
+    completedLessonIds: Set<String>,
+    isDarkTheme: Boolean,
+    onSelectTrack: (CareerTrack) -> Unit,
+    onToggleTheme: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ext = SpeakStreakTheme.extendedColors
+    val activeMeta = LessonCatalog.getUnitMeta(selectedTrack)
+    var isSheetOpen by rememberSaveable { mutableStateOf(false) }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            // Left: Active Domain Flag/Badge Pill (opens ModalBottomSheet)
+            Row(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(ext.cardFace)
+                    .border(width = 2.dp, color = ext.cardLip, shape = RoundedCornerShape(14.dp))
+                    .clickable(
+                        role = Role.Button,
+                        onClick = { isSheetOpen = true },
+                    )
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .testTag("domain_switcher_pill"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = activeMeta.flagEmoji,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = selectedTrack.title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Icon(
+                    imageVector = Icons.Filled.ExpandMore,
+                    contentDescription = stringResource(
+                        R.string.cd_domain_switcher_button,
+                        selectedTrack.title,
+                    ),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            // Right: Streak Flame + XP Bolt + Instant Light/Dark Toggle
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                // Daily Streak Pill
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ext.streakOrange.copy(alpha = 0.14f))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .testTag("topbar_streak_pill"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.LocalFireDepartment,
+                        contentDescription = stringResource(R.string.cd_streak_flame),
+                        tint = ext.streakOrange,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.streak_count_short_format, streakDays),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = ext.streakOrange,
+                    )
+                }
+
+                // XP Counter Pill
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ext.crownGold.copy(alpha = 0.16f))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .testTag("topbar_xp_pill"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Bolt,
+                        contentDescription = stringResource(R.string.cd_xp_bolt),
+                        tint = if (isDarkTheme) ext.crownGold else ext.streakOrange,
+                        modifier = Modifier.size(19.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.xp_count_short_format, totalXp),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = if (isDarkTheme) ext.crownGold else ext.streakOrange,
+                    )
+                }
+
+                // Instant Reactive Light/Dark Theme Toggle (48dp touch target)
+                IconButton(
+                    onClick = onToggleTheme,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(ext.cardFace)
+                        .border(width = 2.dp, color = ext.cardLip, shape = CircleShape)
+                        .testTag("theme_toggle_button"),
+                ) {
+                    Icon(
+                        imageVector = if (isDarkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                        contentDescription = if (isDarkTheme) {
+                            stringResource(R.string.cd_toggle_theme_to_light)
+                        } else {
+                            stringResource(R.string.cd_toggle_theme_to_dark)
+                        },
+                        tint = if (isDarkTheme) ext.crownGold else ext.skyBlue,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(thickness = 2.dp, color = ext.cardLip)
+    }
+
+    if (isSheetOpen) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { isSheetOpen = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+        ) {
+            DomainSwitcherSheetContent(
+                selectedTrack = selectedTrack,
+                completedLessonIds = completedLessonIds,
+                onChooseTrack = { chosen ->
+                    onSelectTrack(chosen)
+                    isSheetOpen = false
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Interior list rendered inside the top-bar Domain Switcher ModalBottomSheet showing all 6 domains
+ * with X/4 progress bars and Unit Crown indicators.
+ *
+ * @param selectedTrack Currently active CareerTrack.
+ * @param completedLessonIds Completed lesson IDs across all tracks.
+ * @param onChooseTrack Callback invoked when a domain row is tapped.
+ */
+@Composable
+private fun DomainSwitcherSheetContent(
+    selectedTrack: CareerTrack,
+    completedLessonIds: Set<String>,
+    onChooseTrack: (CareerTrack) -> Unit,
+) {
+    val allMetas = LessonCatalog.getAllUnitMetas()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.domain_switcher_sheet_title),
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            text = stringResource(R.string.domain_switcher_sheet_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+
+        allMetas.forEach { meta ->
+            DomainCourseOptionRow(
+                meta = meta,
+                isSelected = meta.track == selectedTrack,
+                completedCount = ProgressStore.completedCountForTrack(meta.track, completedLessonIds),
+                hasCrown = ProgressStore.isUnitCrownUnlocked(meta.track, completedLessonIds),
+                onClick = { onChooseTrack(meta.track) },
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+}
+
+/**
+ * Single 3D course row inside the Domain Switcher bottom sheet.
+ *
+ * @param meta DomainUnitMeta styling & titles.
+ * @param isSelected True when this row is the currently active course.
+ * @param completedCount Completed lessons count (0..4).
+ * @param hasCrown True when Lesson 4's Unit Crown is unlocked.
+ * @param onClick Callback invoked on row tap.
+ */
+@Composable
+private fun DomainCourseOptionRow(
+    meta: DomainUnitMeta,
+    isSelected: Boolean,
+    completedCount: Int,
+    hasCrown: Boolean,
+    onClick: () -> Unit,
+) {
+    val ext = SpeakStreakTheme.extendedColors
+    val accent = Color(meta.bannerColorHex)
+    val borderColor = if (isSelected) ext.skyBlue else ext.cardLip
+    val containerColor = if (isSelected) {
+        ext.skyBlue.copy(alpha = if (ext.isDark) 0.16f else 0.10f)
+    } else {
+        ext.cardFace
+    }
+    val shape = RoundedCornerShape(16.dp)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 64.dp)
+            .clip(shape)
+            .background(containerColor)
+            .border(width = 2.dp, color = borderColor, shape = shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .testTag("domain_option_${meta.track.name.lowercase()}"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(accent.copy(alpha = 0.20f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = meta.flagEmoji, style = MaterialTheme.typography.titleLarge)
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = meta.track.title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "· ${meta.track.defaultFramework.displayName}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = accent,
+                )
+                if (hasCrown) {
+                    Icon(
+                        imageVector = Icons.Filled.EmojiEvents,
+                        contentDescription = stringResource(R.string.domain_crown_unlocked),
+                        tint = ext.crownGold,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            Text(
+                text = meta.unitTitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LinearProgressIndicator(
+                    progress = {
+                        (completedCount.toFloat() / AppConfig.LESSONS_PER_DOMAIN.toFloat()).coerceIn(0f, 1f)
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(50)),
+                    color = ext.featherGreen,
+                    trackColor = ext.cardLip,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.domain_progress_format,
+                        completedCount,
+                        AppConfig.LESSONS_PER_DOMAIN,
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (isSelected) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.Filled.CheckCircle,
+                contentDescription = null,
+                tint = ext.skyBlue,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}

@@ -1,39 +1,55 @@
 /*
- * Feature: Unified Immutable UI State Models (SpeakStreakUiState)
+ * Feature: Unified Immutable Duolingo Path, Skill, Speech & Coaching State (SpeakStreakUiState)
  *
  * Detailed Overview:
- * Centralizes all immutable UI state models exposed by SpeakStreakViewModel through a single
- * StateFlow<SpeakStreakUiState> driving TrackSelectionScreen, DrillRecorderScreen, and
- * CoachingResultScreen. Unifying track selection, 60-second timer progress, API 33+ speech model
- * status, live transcript capture, and the sealed CoachingUiState lifecycle inside one immutable
- * snapshot eliminates multi-stream drift and makes every Compose screen purely declarative.
+ * Centralizes all immutable UI state exposed by SpeakStreakViewModel through one reactive
+ * StateFlow<SpeakStreakUiState> driving HomePathScreen, InteractiveSkillLessonScreen,
+ * DrillRecorderScreen, and CoachingResultScreen:
+ * 1. Duolingo Theme & Course Progression: Holds reactive isDarkTheme, selectedTrack, totalXp,
+ *    completedLessonIds, streakDays, and activeLesson.
+ * 2. Interactive Skill Lesson State: Holds Lesson 1 (SHARP_OPENER) selected option and Lesson 2
+ *    (CUT_THE_FLUFF) struck chip indices plus Duolingo's slide-up bottom check banner state.
+ * 3. API 33+ Speech, Character TTS & Gemini 4 Coaching State: Holds isCharacterSpeaking, 60s
+ *    countdown ring, SpeechCaptureState, SpeechModelState, editable transcript, sample speech
+ *    fallback, RMS pause tracking, and sealed CoachingUiState (Idle, Loading, Success, Error).
  *
  * Primary Use Cases:
- * 1. Track Selection & Drill Recorder State: Holds selectedTrack, activePrompt, persisted
- *    streakDays, 60-second timer progress, SpeechCaptureState, SpeechModelState, editable
- *    transcript, sample speech toggle, transcript validation errors, and RMS pause telemetry.
- * 2. Coaching Result Lifecycle: Embeds sealed CoachingUiState (Idle, Loading, Success, Error)
- *    for crisp loading indicators and actionable retry banners on network/API failures.
+ * 1. Zero-Recreate Theme Toggling: SpeakStreakTheme observes isDarkTheme directly in MainActivity.
+ * 2. Single-Source Declarative Screens: Eliminates multi-stream synchronization bugs across routes.
  */
 package com.speakstreak.app.ui.state
 
 import com.speakstreak.app.config.AppConfig
+import com.speakstreak.app.data.LessonCatalog
 import com.speakstreak.app.data.PromptCatalog
 import com.speakstreak.app.model.CareerTrack
 import com.speakstreak.app.model.CoachingResult
 import com.speakstreak.app.model.DrillPrompt
+import com.speakstreak.app.model.Lesson
+import com.speakstreak.app.model.LessonType
 import com.speakstreak.app.model.SpeechTelemetry
 import com.speakstreak.app.speech.SpeechCaptureState
 import com.speakstreak.app.speech.SpeechModelState
 import com.speakstreak.app.telemetry.TelemetryEngine
 
 /**
- * Single immutable state snapshot driving all three SpeakStreak Compose screens.
+ * Single immutable state snapshot driving all four SpeakStreak Compose screens.
  *
- * @property selectedTrack Currently selected workplace CareerTrack.
- * @property activePrompt Curated DrillPrompt matching selectedTrack (bundling sample transcript/duration/pause).
+ * @property isDarkTheme True when Duolingo Dark (#131F24) is active; false for Light (#FFFFFF).
+ * @property selectedTrack Active workplace CareerTrack selected in the top-bar Domain Switcher.
+ * @property activeLesson Currently selected Lesson from LessonCatalog (Lessons 1..4).
+ * @property activePrompt Curated 60s DrillPrompt backing Lesson 3 (Voice Drill) or Lesson 4 (Boss Roleplay).
  * @property streakDays Persisted calendar-day speaking streak count from StreakStore.
- * @property lastCompletedDate Last completed ISO-8601 date (YYYY-MM-DD) from StreakStore, if any.
+ * @property lastCompletedDate Last completed ISO-8601 date (YYYY-MM-DD) from StreakStore.
+ * @property totalXp Cumulative XP earned across all completed lessons.
+ * @property completedLessonIds Immutable set of completed lesson IDs across all 6 tracks.
+ * @property isCharacterSpeaking True while CharacterVoicePlayer ("en-IN" TTS) is speaking.
+ * @property selectedOptionId Selected option ID ("A", "B", or "C") in Lesson 1 (SHARP_OPENER).
+ * @property struckChipIndices Indices of tapped/struck word chips in Lesson 2 (CUT_THE_FLUFF).
+ * @property skillCheckSubmitted True when Duolingo's slide-up bottom feedback banner is visible.
+ * @property skillCheckPassed True when the submitted Lesson 1 or Lesson 2 answer is correct.
+ * @property skillFeedbackText Coaching explanation displayed inside the slide-up check banner.
+ * @property lastSkillEarnedXp XP awarded when skillCheckPassed transitions to true.
  * @property remainingSeconds Countdown seconds remaining on the 60-second timer ring.
  * @property elapsedSeconds Active seconds spent speaking/recording in the current rep.
  * @property isRecording True while SpeechCaptureManager and the countdown timer are running.
@@ -42,15 +58,26 @@ import com.speakstreak.app.telemetry.TelemetryEngine
  * @property committedTranscript Finalized or manually edited transcript text.
  * @property partialTranscript In-flight words arriving mid-utterance from SpeechRecognizer.
  * @property isSampleSpeechEnabled True when the "Try Sample Speech" no-mic fallback is active.
- * @property measuredLongestPauseMs Maximum inter-utterance hesitation silence in ms from RMS tracking or sample mode.
- * @property transcriptErrorMessage Optional validation message when user attempts coaching on blank text.
- * @property coachingState Sealed CoachingUiState driving CoachingResultScreen (Idle, Loading, Success, Error).
+ * @property measuredLongestPauseMs Maximum hesitation silence in ms from RMS tracking or sample mode.
+ * @property transcriptErrorMessage Optional validation message when user taps coaching on short text.
+ * @property coachingState Sealed CoachingUiState driving CoachingResultScreen.
  */
 data class SpeakStreakUiState(
+    val isDarkTheme: Boolean = true,
     val selectedTrack: CareerTrack = CareerTrack.SALES,
+    val activeLesson: Lesson = LessonCatalog.getLessonsForTrack(CareerTrack.SALES).first(),
     val activePrompt: DrillPrompt = PromptCatalog.getPromptForTrack(CareerTrack.SALES),
     val streakDays: Int = 0,
     val lastCompletedDate: String? = null,
+    val totalXp: Int = 0,
+    val completedLessonIds: Set<String> = emptySet(),
+    val isCharacterSpeaking: Boolean = false,
+    val selectedOptionId: String? = null,
+    val struckChipIndices: Set<Int> = emptySet(),
+    val skillCheckSubmitted: Boolean = false,
+    val skillCheckPassed: Boolean = false,
+    val skillFeedbackText: String = "",
+    val lastSkillEarnedXp: Int = 0,
     val remainingSeconds: Int = AppConfig.DRILL_DURATION_SECONDS,
     val elapsedSeconds: Int = 0,
     val isRecording: Boolean = false,
@@ -87,6 +114,14 @@ data class SpeakStreakUiState(
     val timerProgressFraction: Float
         get() = (remainingSeconds.toFloat() / AppConfig.DRILL_DURATION_SECONDS.toFloat())
             .coerceIn(0f, 1f)
+
+    /** True when the user has made a selection in Lesson 1 or Lesson 2 to enable "CHECK". */
+    val canSubmitSkillCheck: Boolean
+        get() = when (activeLesson.type) {
+            LessonType.SHARP_OPENER -> !selectedOptionId.isNullOrBlank()
+            LessonType.CUT_THE_FLUFF -> struckChipIndices.isNotEmpty()
+            else -> false
+        }
 }
 
 /**
@@ -94,7 +129,7 @@ data class SpeakStreakUiState(
  */
 sealed interface CoachingUiState {
 
-    /** Initial state before any drill has been submitted for coaching. */
+    /** Initial state before any voice or boss drill has been submitted for coaching. */
     data object Idle : CoachingUiState
 
     /**
@@ -102,19 +137,24 @@ sealed interface CoachingUiState {
      * Local on-device SpeechTelemetry is already populated for immediate display.
      */
     data class Loading(
+        val lesson: Lesson,
         val drillPrompt: DrillPrompt,
         val originalTranscript: String,
         val telemetry: SpeechTelemetry,
     ) : CoachingUiState
 
     /**
-     * Completed coaching state combining deterministic on-device telemetry with Gemini CoachingResult.
+     * Completed coaching state combining local SpeechTelemetry, Gemini 4 CoachingResult, XP reward,
+     * character reaction context, and Unit Crown celebration status.
      */
     data class Success(
+        val lesson: Lesson,
         val drillPrompt: DrillPrompt,
         val originalTranscript: String,
         val telemetry: SpeechTelemetry,
         val result: CoachingResult,
+        val xpEarned: Int,
+        val unlockedCrownNow: Boolean,
         val streakIncrementedThisDrill: Boolean,
     ) : CoachingUiState
 
@@ -122,6 +162,7 @@ sealed interface CoachingUiState {
      * Transparent error state surfaced when Gemini inference fails or times out, with retry support.
      */
     data class Error(
+        val lesson: Lesson,
         val drillPrompt: DrillPrompt,
         val originalTranscript: String,
         val telemetry: SpeechTelemetry,

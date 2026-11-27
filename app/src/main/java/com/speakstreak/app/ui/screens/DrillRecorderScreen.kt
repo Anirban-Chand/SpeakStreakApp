@@ -1,24 +1,23 @@
 /*
- * Feature: 60-Second Drill Recorder Screen (DrillRecorderScreen)
+ * Feature: Duolingo 60-Second Voice Drill & Boss Roleplay Recorder Screen (DrillRecorderScreen)
  *
  * Detailed Overview:
- * Faithfully reproduces SpeakStreak's Drill Recorder Stitch layout while wiring real Android
- * on-device speech capture (SpeechCaptureManager) and a prominent no-mic fallback ("Try Sample
- * Speech" toggle + editable transcript field). Displays:
- * - Active workplace Scenario Prompt card with PREP/STAR pill.
- * - Animated 60-second Canvas circular countdown ring and real-time SpeechCaptureState pill.
- * - Editable Live Transcript card with real-time word count and live filler count badges.
- * - Prominent "Try Sample Speech" toggle card that loads the active track's slightly messy
- *   sampleTranscript, sampleDurationSeconds, and sampleLongestPauseMs for end-to-end no-mic testing.
- * - Pulsing 80dp circular Mic/Stop FAB with RECORD_AUDIO runtime permission request flow, paired
- *   with the "Get Gemini Coaching" primary CTA.
+ * Powers Lesson 3 (Character Voice Drill, +35 XP) and Lesson 4 (Boss Roleplay, +50 XP + Unit Crown)
+ * in SpeakStreak's Light & Dark Duolingo UI while preserving 100% of our API 33+ Indian English
+ * on-device SpeechRecognizer pipeline:
+ * 1. Character Scenario Prompt: Displays CharacterDialogueBubble (Kabir, Dr. Ananya, Vikram, or
+ *    Meera) with an accessible en-IN speaker button to hear the prompt aloud.
+ * 2. API 33+ STT Status & 60s Tabular Timer Ring: Displays non-blocking SpeechModelState readiness,
+ *    a smooth circular progress ring with tabular numerals ("tnum"), and a tactile 3D circular Mic
+ *    button handling runtime RECORD_AUDIO permission cleanly.
+ * 3. Prominent No-Mic Sample Toggle & Editable Transcript: Preserves the "Try Sample Speech" Switch
+ *    card and editable OutlinedTextField with live word + filler counters so emulator and physical
+ *    device testing both run end-to-end into Gemini 4.
  *
  * Primary Use Cases:
- * 1. Live Voice Recording: Requests RECORD_AUDIO via ActivityResultContracts.RequestPermission(),
- *    captures live speech on-device at ₹0 cloud audio cost, and tracks RMS hesitation pauses.
- * 2. Emulator / Quiet-Space Practice: Toggle "Try Sample Speech" and optionally edit the text to
- *    exercise the full TelemetryEngine -> Gemini 4 -> CoachingResultScreen loop without a mic.
- * 3. Lifecycle Safety: Automatically stops active recording if the user navigates away.
+ * 1. Live 60s Speaking Rep: Zero-cloud-audio on-device Indian English transcription + RMS pause tracking.
+ * 2. Boss Escalation Roleplay: High-stakes Lesson 4 scenario unlocking the domain's Unit Crown.
+ * 3. No-Mic Fallback Verification: One-tap sample transcript + calibrated duration/pause loading.
  */
 package com.speakstreak.app.ui.screens
 
@@ -27,31 +26,28 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -60,62 +56,70 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.speakstreak.app.logging.SpeakStreakLogger
+import com.speakstreak.app.model.CharacterMood
+import com.speakstreak.app.model.Lesson
+import com.speakstreak.app.model.LessonType
 import com.speakstreak.app.speech.SpeechCaptureState
 import com.speakstreak.app.speech.SpeechModelState
+import com.speakstreak.app.ui.components.CharacterDialogueBubble
+import com.speakstreak.app.ui.components.Duo3DButton
+import com.speakstreak.app.ui.components.Duo3DCard
+import com.speakstreak.app.ui.components.DuoButtonStyle
 import com.speakstreak.app.ui.state.SpeakStreakUiState
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 import java.util.Locale
 
 /**
- * 60-second workplace drill recorder screen with live speech capture, timer ring, and sample fallback.
+ * Renders the 60-second Voice Drill (Lesson 3) or Boss Roleplay (Lesson 4) screen.
  *
  * @param uiState Immutable SpeakStreakUiState snapshot.
- * @param onBack Callback returning to TrackSelectionScreen.
- * @param onStartRecording Callback starting on-device speech capture and 60s timer.
- * @param onStopRecording Callback stopping/pausing active capture.
- * @param onPermissionDenied Callback invoked when RECORD_AUDIO permission is denied.
- * @param onTranscriptChange Callback invoked when the user edits the transcript directly.
- * @param onToggleSampleSpeech Callback invoked when the user toggles Try Sample Speech.
- * @param onGetCoaching Callback triggering local telemetry analysis and Gemini 4 coaching navigation.
+ * @param onBack Callback navigating back to HomePathScreen.
+ * @param onToggleCharacterVoice Callback playing/stopping the character's en-IN scenario line.
+ * @param onStartRecording Callback starting API 33+ SpeechCaptureManager + 60s timer.
+ * @param onStopRecording Callback pausing/stopping SpeechCaptureManager.
+ * @param onPermissionDenied Callback updating state when RECORD_AUDIO permission is denied.
+ * @param onTranscriptChange Callback updating editable transcript text.
+ * @param onToggleSampleSpeech Callback toggling the "Try Sample Speech" fallback.
+ * @param onGetCoaching Callback validating text, running TelemetryEngine, and navigating to CoachingResultScreen.
  */
 @Composable
 fun DrillRecorderScreen(
     uiState: SpeakStreakUiState,
     onBack: () -> Unit,
+    onToggleCharacterVoice: () -> Unit,
     onStartRecording: () -> Unit,
     onStopRecording: () -> Unit,
     onPermissionDenied: () -> Unit,
@@ -124,77 +128,69 @@ fun DrillRecorderScreen(
     onGetCoaching: () -> Unit,
 ) {
     val context = LocalContext.current
+    val lesson = uiState.activeLesson
+    val isBossRoleplay = lesson.type == LessonType.BOSS_ROLEPLAY
 
-    LaunchedEffect(uiState.selectedTrack) {
+    LaunchedEffect(lesson.id) {
         SpeakStreakLogger.logFunctionCall(
             fn = "DrillRecorderScreen",
             params = mapOf(
+                "lessonId" to lesson.id,
                 "track" to uiState.selectedTrack.name,
-                "remainingSeconds" to uiState.remainingSeconds,
+                "isBossRoleplay" to isBossRoleplay,
             ),
         )
     }
 
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-    ) { isGranted ->
-        SpeakStreakLogger.logFunctionCall(
-            fn = "DrillRecorderScreen.audioPermissionResult",
-            params = mapOf("isGranted" to isGranted),
-        )
-        if (isGranted) {
+    ) { granted ->
+        if (granted) {
             onStartRecording()
         } else {
             onPermissionDenied()
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            if (uiState.isRecording) {
-                onStopRecording()
+    val handleMicToggle: () -> Unit = {
+        if (uiState.isRecording) {
+            onStopRecording()
+        } else {
+            val hasPermission = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasPermission) {
+                onStartRecording()
+            } else {
+                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }
         }
     }
 
+    val characterMood = when {
+        uiState.isRecording -> CharacterMood.HAPPY
+        isBossRoleplay -> CharacterMood.SKEPTICAL
+        else -> lesson.characterMood
+    }
+
     Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding(),
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        bottomBar = {
-            DrillRecorderBottomControls(
-                isRecording = uiState.isRecording,
+        topBar = {
+            RecorderLessonTopBar(
+                lesson = lesson,
+                frameworkLabel = uiState.activePrompt.framework.displayName,
                 canRequestCoaching = uiState.canRequestCoaching,
-                onMicToggle = {
-                    SpeakStreakLogger.logFunctionCall(
-                        fn = "DrillRecorderScreen.onMicToggle",
-                        params = mapOf("currentlyRecording" to uiState.isRecording),
-                    )
-                    if (uiState.isRecording) {
-                        onStopRecording()
-                    } else {
-                        val hasPermission = ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.RECORD_AUDIO,
-                        ) == PackageManager.PERMISSION_GRANTED
-                        if (hasPermission) {
-                            onStartRecording()
-                        } else {
-                            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    }
-                },
-                onGetCoaching = {
-                    SpeakStreakLogger.logFunctionCall(
-                        fn = "DrillRecorderScreen.onGetCoachingClick",
-                        params = mapOf("wordCount" to uiState.wordCount),
-                    )
-                    onGetCoaching()
-                },
+                onBack = onBack,
             )
         },
+        bottomBar = {
+            RecorderBottomCtaBar(
+                canRequestCoaching = uiState.canRequestCoaching,
+                isBossRoleplay = isBossRoleplay,
+                onGetCoaching = onGetCoaching,
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -204,299 +200,352 @@ fun DrillRecorderScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 600.dp)
+                    .fillMaxSize()
+                    .widthIn(max = 580.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        CircularBackButton(
-                            contentDesc = stringResource(R.string.cd_back_to_tracks),
-                            testTag = "recorder_back_button",
-                            onClick = {
-                                if (uiState.isRecording) onStopRecording()
-                                onBack()
-                            },
+                // Character Scenario Dialogue Bubble + en-IN Speaker Button
+                CharacterDialogueBubble(
+                    character = lesson.character,
+                    mood = characterMood,
+                    dialogueText = uiState.activePrompt.scenarioText,
+                    isSpeakingTts = uiState.isCharacterSpeaking,
+                    onToggleSpeak = onToggleCharacterVoice,
+                    headlineBadge = if (isBossRoleplay) {
+                        stringResource(
+                            R.string.recorder_title_boss_format,
+                            uiState.selectedTrack.title,
                         )
-                        Text(
-                            text = stringResource(
-                                R.string.recorder_title_format,
-                                uiState.selectedTrack.title,
-                            ),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                    } else {
+                        stringResource(
+                            R.string.recorder_title_voice_format,
+                            uiState.selectedTrack.title,
                         )
-                    }
-                    StreakBadgePill(streakDays = uiState.streakDays)
-                }
-
-                ScenarioPromptCard(
-                    frameworkName = uiState.activePrompt.framework.displayName,
-                    scenarioText = uiState.activePrompt.scenarioText,
+                    },
                 )
 
-                TimerRingSection(
-                    remainingSeconds = uiState.remainingSeconds,
-                    progressFraction = uiState.timerProgressFraction,
-                    isRecording = uiState.isRecording,
-                    isSampleSpeechEnabled = uiState.isSampleSpeechEnabled,
-                    captureState = uiState.captureState,
-                    speechModelState = uiState.speechModelState,
+                // Timer Ring + 3D Mic Control + Status Pill Card
+                TimerAndMicDeckCard(
+                    uiState = uiState,
+                    isBossRoleplay = isBossRoleplay,
+                    onToggleMic = handleMicToggle,
                 )
 
-                LiveTranscriptCard(
+                // Prominent "Try Sample Speech" Toggle Card
+                SampleSpeechToggleCard(
+                    enabled = uiState.isSampleSpeechEnabled,
+                    sampleDurationSeconds = uiState.activePrompt.sampleDurationSeconds,
+                    samplePauseSeconds = uiState.activePrompt.sampleLongestPauseMs / 1_000.0,
+                    onToggle = onToggleSampleSpeech,
+                )
+
+                // Live Editable Transcript Box + Word & Filler Badges
+                TranscriptEditorCard(
                     transcript = uiState.displayTranscript,
                     wordCount = uiState.wordCount,
                     fillerCount = uiState.liveFillerCount,
-                    validationError = uiState.transcriptErrorMessage,
+                    errorMessage = uiState.transcriptErrorMessage,
                     onTranscriptChange = onTranscriptChange,
                 )
 
-                SampleSpeechToggleCard(
-                    checked = uiState.isSampleSpeechEnabled,
-                    sampleDurationSeconds = uiState.activePrompt.sampleDurationSeconds,
-                    samplePauseSeconds = uiState.activePrompt.sampleLongestPauseMs / 1000.0,
-                    onCheckedChange = onToggleSampleSpeech,
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
 }
 
 /**
- * Compact Bento card reminding the speaker of the active workplace scenario and PREP/STAR framework.
+ * Top bar for Lessons 3 & 4 featuring back button, progress bar, PREP/STAR pill, and XP/Crown pill.
  *
- * @param frameworkName Active framework name ("PREP" or "STAR").
- * @param scenarioText Scenario prompt text from DrillPrompt.
+ * @param lesson Active Voice or Boss Lesson.
+ * @param frameworkLabel Framework badge ("PREP" or "STAR").
+ * @param canRequestCoaching True when 3+ words have been captured.
+ * @param onBack Callback returning to HomePathScreen.
  */
 @Composable
-private fun ScenarioPromptCard(
-    frameworkName: String,
-    scenarioText: String,
+private fun RecorderLessonTopBar(
+    lesson: Lesson,
+    frameworkLabel: String,
+    canRequestCoaching: Boolean,
+    onBack: () -> Unit,
 ) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("recorder_scenario_card"),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.scenario_prompt_label),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                FrameworkBadgePill(frameworkName = frameworkName)
-            }
-            Text(
-                text = scenarioText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-    }
-}
-
-/**
- * Centered 144dp circular countdown ring paired with live SpeechCaptureState and API 33+ model status chips.
- *
- * @param remainingSeconds Seconds left on the 60s countdown.
- * @param progressFraction Normalized [0f, 1f] remaining progress fraction.
- * @param isRecording True while SpeechCaptureManager is listening.
- * @param isSampleSpeechEnabled True when sample speech mode is active.
- * @param captureState Current finite SpeechCaptureState displayed in the status pill.
- * @param speechModelState Non-blocking API 33+ "en-IN" speech pack status.
- */
-@Composable
-private fun TimerRingSection(
-    remainingSeconds: Int,
-    progressFraction: Float,
-    isRecording: Boolean,
-    isSampleSpeechEnabled: Boolean,
-    captureState: SpeechCaptureState,
-    speechModelState: SpeechModelState,
-) {
-    val animatedProgress by animateFloatAsState(
-        targetValue = progressFraction,
-        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-        label = "timer_ring_sweep",
-    )
-    val arcColor by animateColorAsState(
-        targetValue = if (isRecording) {
-            MaterialTheme.colorScheme.secondary
-        } else {
-            MaterialTheme.colorScheme.primary
-        },
-        animationSpec = tween(durationMillis = 200),
-        label = "timer_arc_color",
-    )
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
-    val formattedClock = formatClockSeconds(remainingSeconds)
+    val ext = SpeakStreakTheme.extendedColors
+    val progress = if (canRequestCoaching) 0.78f else 0.35f
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(144.dp)
-                .testTag("timer_ring"),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokeWidthPx = 9.dp.toPx()
-                val diameter = size.minDimension - strokeWidthPx
-                val topLeft = Offset(
-                    x = (size.width - diameter) / 2f,
-                    y = (size.height - diameter) / 2f,
-                )
-                val arcSize = Size(diameter, diameter)
+            CircularBackButton(
+                contentDescription = stringResource(R.string.cd_back_to_path),
+                testTag = "recorder_back_button",
+                onClick = onBack,
+            )
 
-                drawArc(
-                    color = trackColor,
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
-                )
-                drawArc(
-                    color = arcColor,
-                    startAngle = -90f,
-                    sweepAngle = 360f * animatedProgress,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
-                )
-            }
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(50)),
+                color = if (lesson.awardsCrown) ext.masteryPurple else ext.featherGreen,
+                trackColor = ext.cardLip,
+            )
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = formattedClock,
-                    style = MaterialTheme.typography.displaySmall.copy(
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.testTag("timer_display_text"),
-                )
-                Text(
-                    text = stringResource(R.string.timer_sublabel_remaining),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            FrameworkBadgePill(frameworkLabel = frameworkLabel)
+
+            XpBadgePill(
+                xpText = stringResource(R.string.path_xp_pill_format, lesson.xpReward),
+            )
         }
-
-        RecorderStatusPill(
-            captureState = captureState,
-            isSampleSpeechEnabled = isSampleSpeechEnabled,
-        )
-
-        SpeechModelStatusChip(modelState = speechModelState)
     }
 }
 
 /**
- * Status pill beneath the timer ring summarizing live on-device capture or sample speech state.
+ * Central Duolingo 3D card housing the API 33+ model status chip, 60-second tabular countdown ring,
+ * and pressable 3D circular microphone button.
  *
- * @param captureState Current SpeechCaptureState value.
- * @param isSampleSpeechEnabled True when sample transcript mode is loaded.
+ * @param uiState Current SpeakStreakUiState.
+ * @param isBossRoleplay True for Lesson 4 Boss Roleplay styling.
+ * @param onToggleMic Callback starting or stopping recording.
  */
 @Composable
-private fun RecorderStatusPill(
-    captureState: SpeechCaptureState,
-    isSampleSpeechEnabled: Boolean,
+private fun TimerAndMicDeckCard(
+    uiState: SpeakStreakUiState,
+    isBossRoleplay: Boolean,
+    onToggleMic: () -> Unit,
 ) {
-    val dotColor: Color = when {
-        captureState == SpeechCaptureState.LISTENING -> MaterialTheme.colorScheme.secondary
-        isSampleSpeechEnabled -> MaterialTheme.colorScheme.primary
-        captureState == SpeechCaptureState.PERMISSION_DENIED ||
-            captureState == SpeechCaptureState.RECOGNIZER_UNAVAILABLE -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val ext = SpeakStreakTheme.extendedColors
+    val ringColor by animateColorAsState(
+        targetValue = when {
+            uiState.remainingSeconds <= 10 && uiState.isRecording -> ext.coralRed
+            isBossRoleplay -> ext.masteryPurple
+            else -> ext.featherGreen
+        },
+        label = "timer_ring_color",
+    )
 
-    val statusText = when {
-        captureState == SpeechCaptureState.LISTENING -> stringResource(R.string.status_listening)
-        isSampleSpeechEnabled -> stringResource(R.string.status_sample_loaded)
-        captureState == SpeechCaptureState.READY -> stringResource(R.string.status_ready)
-        captureState == SpeechCaptureState.PAUSED -> stringResource(R.string.status_paused)
-        captureState == SpeechCaptureState.COMPLETED -> stringResource(R.string.status_completed)
-        captureState == SpeechCaptureState.PERMISSION_DENIED -> stringResource(R.string.status_permission_needed)
-        captureState == SpeechCaptureState.RECOGNIZER_UNAVAILABLE -> stringResource(R.string.status_recognizer_unavailable)
-        captureState == SpeechCaptureState.NO_SPEECH_DETECTED -> stringResource(R.string.status_no_speech_detected)
-        else -> stringResource(R.string.status_ready)
-    }
-
-    Surface(
-        modifier = Modifier.testTag("recorder_status_pill"),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    Duo3DCard(
+        containerColor = ext.cardFace,
+        borderColor = ext.cardLip,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CaptureStatusPill(
+                captureState = uiState.captureState,
+                isSampleLoaded = uiState.isSampleSpeechEnabled,
+            )
+            SpeechModelStatusChip(modelState = uiState.speechModelState)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            // 60-Second Tabular Countdown Ring
+            Box(
+                modifier = Modifier
+                    .size(124.dp)
+                    .testTag("countdown_timer_ring"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokeWidth = 10.dp.toPx()
+                    drawCircle(
+                        color = ext.cardLip,
+                        style = Stroke(width = strokeWidth),
+                    )
+                    drawArc(
+                        color = ringColor,
+                        startAngle = -90f,
+                        sweepAngle = 360f * uiState.timerProgressFraction,
+                        useCenter = false,
+                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+                    )
+                }
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = String.format(Locale.US, "%02d", uiState.remainingSeconds),
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.timer_sublabel_remaining),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            // Tactile 3D Circular Microphone / Stop Button
+            DuoCircularMicButton(
+                isRecording = uiState.isRecording,
+                isBossRoleplay = isBossRoleplay,
+                onClick = onToggleMic,
+            )
+        }
+    }
+}
+
+/**
+ * Tactile 3D circular microphone button with a 6.dp bottom lip that compresses on press.
+ *
+ * @param isRecording True while actively capturing speech.
+ * @param isBossRoleplay True for Lesson 4 Boss Roleplay purple accent when idle.
+ * @param onClick Callback toggling speech capture.
+ */
+@Composable
+private fun DuoCircularMicButton(
+    isRecording: Boolean,
+    isBossRoleplay: Boolean,
+    onClick: () -> Unit,
+) {
+    val ext = SpeakStreakTheme.extendedColors
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val lip = 6.dp
+    val pressOffset by animateDpAsState(
+        targetValue = if (isPressed) lip else 0.dp,
+        animationSpec = spring(stiffness = 850f),
+        label = "mic_3d_press",
+    )
+
+    val faceColor = when {
+        isRecording -> ext.coralRed
+        isBossRoleplay -> ext.masteryPurple
+        else -> ext.featherGreen
+    }
+    val lipColor = when {
+        isRecording -> ext.coralRedLip
+        isBossRoleplay -> ext.masteryPurpleLip
+        else -> ext.featherGreenLip
+    }
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(width = 84.dp, height = 90.dp)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+                .testTag("record_mic_button"),
         ) {
             Box(
                 modifier = Modifier
-                    .size(10.dp)
-                    .background(color = dotColor, shape = CircleShape),
+                    .size(84.dp)
+                    .offset(y = lip)
+                    .clip(CircleShape)
+                    .background(lipColor),
             )
-            Text(
-                text = statusText,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Box(
+                modifier = Modifier
+                    .size(84.dp)
+                    .offset(y = pressOffset)
+                    .clip(CircleShape)
+                    .background(faceColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
+                    contentDescription = if (isRecording) {
+                        stringResource(R.string.cd_stop_recording)
+                    } else {
+                        stringResource(R.string.cd_start_recording)
+                    },
+                    tint = Color.White,
+                    modifier = Modifier.size(36.dp),
+                )
+            }
         }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = if (isRecording) "TAP TO PAUSE" else "TAP TO SPEAK",
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+            color = faceColor,
+        )
     }
 }
 
 /**
- * Compact non-blocking status chip surfacing the API 33+ "en-IN" on-device STT pack state.
+ * Renders the finite SpeechCaptureState pill with a live colored indicator dot.
  *
- * @param modelState Current SpeechModelState emitted by SpeechModelHelper.
+ * @param captureState Current SpeechCaptureState.
+ * @param isSampleLoaded True when sample speech is populated.
  */
 @Composable
-private fun SpeechModelStatusChip(
-    modelState: SpeechModelState,
+private fun CaptureStatusPill(
+    captureState: SpeechCaptureState,
+    isSampleLoaded: Boolean,
 ) {
-    val accentColor = when (modelState) {
-        SpeechModelState.Installed,
-        SpeechModelState.Ready,
-        -> SpeakStreakTheme.extendedColors.success
-        is SpeechModelState.Downloading -> MaterialTheme.colorScheme.primary
-        SpeechModelState.FallbackOnlineOnly -> SpeakStreakTheme.extendedColors.warning
-        is SpeechModelState.Error -> MaterialTheme.colorScheme.error
+    val ext = SpeakStreakTheme.extendedColors
+    val (dotColor, label) = when {
+        isSampleLoaded -> ext.skyBlue to stringResource(R.string.status_sample_loaded)
+        captureState == SpeechCaptureState.LISTENING -> ext.featherGreen to stringResource(R.string.status_listening)
+        captureState == SpeechCaptureState.PAUSED -> ext.streakOrange to stringResource(R.string.status_paused)
+        captureState == SpeechCaptureState.COMPLETED -> ext.skyBlue to stringResource(R.string.status_completed)
+        captureState == SpeechCaptureState.PERMISSION_DENIED -> ext.coralRed to stringResource(R.string.status_permission_needed)
+        captureState == SpeechCaptureState.RECOGNIZER_UNAVAILABLE -> ext.streakOrange to stringResource(R.string.status_recognizer_unavailable)
+        captureState == SpeechCaptureState.NO_SPEECH_DETECTED -> ext.streakOrange to stringResource(R.string.status_no_speech_detected)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant to stringResource(R.string.status_ready)
     }
 
-    val labelText = when (modelState) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.weightWrapper(),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(9.dp)
+                .clip(CircleShape)
+                .background(dotColor),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/**
+ * Identity modifier helper keeping status text neat inside horizontal rows.
+ */
+private fun Modifier.weightWrapper(): Modifier = this
+
+/**
+ * Compact pill displaying Android API 33+ "en-IN" speech model readiness.
+ *
+ * @param modelState Current SpeechModelState.
+ */
+@Composable
+private fun SpeechModelStatusChip(modelState: SpeechModelState) {
+    val ext = SpeakStreakTheme.extendedColors
+    val label = when (modelState) {
         SpeechModelState.Ready -> stringResource(R.string.model_status_ready)
         SpeechModelState.Installed -> stringResource(R.string.model_status_installed)
         is SpeechModelState.Downloading -> stringResource(
@@ -504,367 +553,241 @@ private fun SpeechModelStatusChip(
             modelState.progress,
         )
         SpeechModelState.FallbackOnlineOnly -> stringResource(R.string.model_status_online_fallback)
-        is SpeechModelState.Error -> stringResource(
-            R.string.model_status_error_format,
-            modelState.message,
+        is SpeechModelState.Error -> stringResource(R.string.model_status_error_format, modelState.message)
+    }
+
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(ext.surfaceElevated)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = ext.skyBlue,
         )
     }
-
-    Surface(
-        modifier = Modifier.testTag("speech_model_status_chip"),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .background(color = accentColor, shape = CircleShape),
-            )
-            Text(
-                text = labelText,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFeatureSettings = "tnum",
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
 }
 
 /**
- * Editable multi-line transcript card displaying live recognized text, word count, filler badge,
- * and optional blank-transcript validation feedback.
+ * Prominent Duolingo card with Switch loading the active DrillPrompt's messy sample speech,
+ * calibrated duration, and longest pause for zero-mic testing.
  *
- * @param transcript Combined committed + partial speech text.
- * @param wordCount On-device word count computed by TelemetryEngine.
- * @param fillerCount On-device live filler count computed by TelemetryEngine.
- * @param validationError Optional validation message shown when coaching is attempted on empty text.
- * @param onTranscriptChange Callback invoked when the user edits text manually.
- */
-@Composable
-private fun LiveTranscriptCard(
-    transcript: String,
-    wordCount: Int,
-    fillerCount: Int,
-    validationError: String?,
-    onTranscriptChange: (String) -> Unit,
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("live_transcript_card"),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.live_transcript_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (fillerCount > 0) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.live_fillers_badge_format, fillerCount),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                color = SpeakStreakTheme.extendedColors.warning,
-                                modifier = Modifier
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                                    .testTag("live_fillers_badge"),
-                            )
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.word_count_format, wordCount),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("word_count_text"),
-                    )
-                }
-            }
-
-            OutlinedTextField(
-                value = transcript,
-                onValueChange = onTranscriptChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("transcript_text_field"),
-                minLines = 4,
-                maxLines = 6,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                ),
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.transcript_placeholder),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                    cursorColor = MaterialTheme.colorScheme.primary,
-                ),
-            )
-
-            if (!validationError.isNullOrBlank()) {
-                Text(
-                    text = validationError,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.testTag("transcript_validation_error"),
-                )
-            }
-        }
-    }
-}
-
-/**
- * Prominent switch card enabling instant no-mic sample speech loading (with bundled duration & pause).
- *
- * @param checked True when sample speech is active.
- * @param sampleDurationSeconds Bundled sample duration in seconds for the active track.
- * @param samplePauseSeconds Bundled sample longest pause in seconds for the active track.
- * @param onCheckedChange Callback invoked when toggled.
+ * @param enabled True when sample speech is toggled ON.
+ * @param sampleDurationSeconds Calibrated duration of sample speech.
+ * @param samplePauseSeconds Calibrated longest pause in seconds.
+ * @param onToggle Callback invoked when the Switch changes.
  */
 @Composable
 private fun SampleSpeechToggleCard(
-    checked: Boolean,
+    enabled: Boolean,
     sampleDurationSeconds: Int,
     samplePauseSeconds: Double,
-    onCheckedChange: (Boolean) -> Unit,
+    onToggle: (Boolean) -> Unit,
 ) {
-    val borderStroke = if (checked) {
-        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-    } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    }
+    val ext = SpeakStreakTheme.extendedColors
+    val borderColor = if (enabled) ext.skyBlue else ext.cardLip
 
-    val subtitleText = if (checked) {
-        stringResource(
-            R.string.sample_toggle_active_description_format,
-            sampleDurationSeconds,
-            samplePauseSeconds,
-        )
-    } else {
-        stringResource(R.string.sample_toggle_description)
-    }
-
-    Surface(
-        onClick = { onCheckedChange(!checked) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("sample_speech_toggle_card"),
-        shape = RoundedCornerShape(16.dp),
-        color = if (checked) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
-        border = borderStroke,
+    Duo3DCard(
+        containerColor = if (enabled) ext.skyBlue.copy(alpha = 0.12f) else ext.cardFace,
+        borderColor = borderColor,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.sample_toggle_title),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = subtitleText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (checked) {
-                        MaterialTheme.colorScheme.primary
+                    text = if (enabled) {
+                        stringResource(
+                            R.string.sample_toggle_active_description_format,
+                            sampleDurationSeconds,
+                            samplePauseSeconds,
+                        )
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        stringResource(R.string.sample_toggle_description)
                     },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+
             Spacer(modifier = Modifier.width(12.dp))
+
             Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                modifier = Modifier.testTag("sample_speech_switch"),
+                checked = enabled,
+                onCheckedChange = onToggle,
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = ext.skyBlue,
                 ),
+                modifier = Modifier.testTag("sample_speech_switch"),
             )
         }
     }
 }
 
 /**
- * Sticky thumb-zone footer containing the 80dp circular Mic/Stop FAB and "Get Gemini Coaching" CTA.
+ * Editable OutlinedTextField card displaying live speech transcription plus word & filler counts.
  *
- * @param isRecording True while SpeechCaptureManager is listening.
- * @param canRequestCoaching True when enough words exist for coaching analysis.
- * @param onMicToggle Callback toggling microphone capture.
- * @param onGetCoaching Callback launching TelemetryEngine + GeminiCoachClient.
+ * @param transcript Current displayTranscript string.
+ * @param wordCount Live deterministic word count.
+ * @param fillerCount Live deterministic filler count.
+ * @param errorMessage Validation notice if user submits < 3 words.
+ * @param onTranscriptChange Callback invoked on manual text edits.
  */
 @Composable
-private fun DrillRecorderBottomControls(
-    isRecording: Boolean,
+private fun TranscriptEditorCard(
+    transcript: String,
+    wordCount: Int,
+    fillerCount: Int,
+    errorMessage: String?,
+    onTranscriptChange: (String) -> Unit,
+) {
+    val ext = SpeakStreakTheme.extendedColors
+
+    Duo3DCard(
+        containerColor = ext.cardFace,
+        borderColor = ext.cardLip,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.live_transcript_label),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(ext.surfaceElevated)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.word_count_format, wordCount),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                val fillerTint = if (fillerCount == 0) ext.featherGreen else ext.streakOrange
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(fillerTint.copy(alpha = 0.15f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.live_fillers_badge_format, fillerCount),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = fillerTint,
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        OutlinedTextField(
+            value = transcript,
+            onValueChange = onTranscriptChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(138.dp)
+                .testTag("transcript_input_field"),
+            placeholder = {
+                Text(
+                    text = stringResource(R.string.transcript_placeholder),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            textStyle = MaterialTheme.typography.bodyLarge,
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = ext.skyBlue,
+                unfocusedBorderColor = ext.cardLip,
+                focusedContainerColor = ext.surfaceElevated,
+                unfocusedContainerColor = ext.surfaceElevated,
+            ),
+        )
+
+        if (!errorMessage.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = errorMessage,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = ext.coralRed,
+            )
+        }
+    }
+}
+
+/**
+ * Sticky bottom bar rendering the 3D "GET GEMINI COACHING" CTA button.
+ *
+ * @param canRequestCoaching True when word count >= AppConfig.MIN_WORDS_FOR_COACHING.
+ * @param isBossRoleplay True for Lesson 4 Boss Roleplay purple/crown accent.
+ * @param onGetCoaching Callback triggering local telemetry + Gemini 4 evaluation.
+ */
+@Composable
+private fun RecorderBottomCtaBar(
     canRequestCoaching: Boolean,
-    onMicToggle: () -> Unit,
+    isBossRoleplay: Boolean,
     onGetCoaching: () -> Unit,
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "mic_halo_pulse")
-    val haloScale by infiniteTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = if (isRecording) 1.14f else 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "mic_halo_scale",
-    )
-
-    val micButtonDesc = if (isRecording) {
-        stringResource(R.string.cd_stop_recording)
-    } else {
-        stringResource(R.string.cd_start_recording)
-    }
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier.size(92.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (isRecording) {
-                Box(
-                    modifier = Modifier
-                        .size(84.dp)
-                        .scale(haloScale)
-                        .background(
-                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f),
-                            shape = CircleShape,
-                        ),
-                )
-            }
-            Surface(
-                onClick = onMicToggle,
-                modifier = Modifier
-                    .size(76.dp)
-                    .testTag("mic_record_fab")
-                    .semantics { contentDescription = micButtonDesc },
-                shape = CircleShape,
-                color = if (isRecording) {
-                    MaterialTheme.colorScheme.secondary
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-                contentColor = if (isRecording) {
-                    MaterialTheme.colorScheme.onSecondary
-                } else {
-                    MaterialTheme.colorScheme.onPrimary
-                },
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
-                        contentDescription = null,
-                        modifier = Modifier.size(32.dp),
-                    )
-                }
-            }
+        if (!canRequestCoaching) {
+            Text(
+                text = stringResource(R.string.min_words_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
         }
 
-        Button(
+        Duo3DButton(
             onClick = onGetCoaching,
             enabled = canRequestCoaching,
+            style = if (isBossRoleplay) DuoButtonStyle.PURPLE else DuoButtonStyle.GREEN,
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 600.dp)
-                .height(52.dp)
-                .testTag("get_gemini_coaching_button"),
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                .widthIn(max = 560.dp)
+                .testTag("get_coaching_button"),
         ) {
             Icon(
-                imageVector = Icons.Filled.AutoAwesome,
-                contentDescription = stringResource(R.string.cd_sparkles_coaching),
+                imageVector = if (isBossRoleplay) Icons.Filled.EmojiEvents else Icons.Filled.AutoAwesome,
+                contentDescription = null,
                 modifier = Modifier.size(20.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.cta_get_coaching),
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
-
-        if (!canRequestCoaching) {
-            Text(
-                text = stringResource(R.string.min_words_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                letterSpacing = 0.6.sp,
             )
         }
     }
-}
-
-/**
- * Formats remaining seconds as a two-digit MM:SS string (e.g., 42 -> "00:42").
- *
- * @param totalSeconds Remaining seconds in [0, 60].
- * @return Formatted MM:SS readout.
- */
-private fun formatClockSeconds(totalSeconds: Int): String {
-    val clamped = totalSeconds.coerceAtLeast(0)
-    val minutes = clamped / 60
-    val seconds = clamped % 60
-    return String.format(Locale.US, "%02d:%02d", minutes, seconds)
 }

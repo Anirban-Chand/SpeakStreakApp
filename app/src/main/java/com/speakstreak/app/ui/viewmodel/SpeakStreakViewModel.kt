@@ -2,23 +2,25 @@
  * Feature: SpeakStreak Central MVVM ViewModel (SpeakStreakViewModel)
  *
  * Detailed Overview:
- * Orchestrates unidirectional state flow across TrackSelectionScreen, DrillRecorderScreen, and
- * CoachingResultScreen via a single immutable StateFlow<SpeakStreakUiState>. Coordinates:
- * 1. SharedPreferences StreakStore: Hydrates persisted calendar-day streak on startup and calls
- *    StreakStore.recordCompletion() strictly after GeminiCoachClient.coach(...) succeeds.
- * 2. Android API 33+ On-Device Speech & Model Provisioning: Runs non-blocking SpeechModelHelper
- *    for "en-IN" status reporting and drives SpeechCaptureManager with CareerTrack domain biasing,
- *    segmented continuous sessions, confidence-score selection, and RMS pause tracking.
- * 3. Zero-Burn Coaching Pipeline: Guards against empty/blank transcripts before calling Gemini 4,
- *    computes TelemetryEngine.analyze(...) locally first, dispatches GeminiCoachClient.coach(...),
- *    surfaces crisp loading/error-retry states, and releases all native speech resources in onCleared().
+ * Orchestrates unidirectional state flow across HomePathScreen, InteractiveSkillLessonScreen,
+ * DrillRecorderScreen, and CoachingResultScreen via one immutable StateFlow<SpeakStreakUiState>.
+ * Coordinates:
+ * 1. Reactive Duolingo Theme & Course Progression (ProgressStore + StreakStore): Hydrates Dark/Light
+ *    theme, active CareerTrack, completed lesson IDs, XP, and daily streak at startup. Toggles
+ *    Dark/Light theme purely via StateFlow without ever calling Activity.recreate().
+ * 2. Interactive Skill Drills (Lessons 1 & 2): Evaluates Sharp Opener multiple-choice selections
+ *    and Cut the Fluff word-chip strikeouts, awarding +15/+20 XP and updating daily streak.
+ * 3. Character Voice Synthesis (CharacterVoicePlayer): Speaks en-IN character lines on demand,
+ *    automatically halts TTS BEFORE SpeechCaptureManager.startCapture(...) so mic capture never
+ *    records character audio, and shuts down cleanly inside onCleared().
+ * 4. API 33+ On-Device Speech & Gemini 4 Coaching (Lessons 3 & 4): Preserves SpeechModelHelper,
+ *    SpeechCaptureManager, TelemetryEngine, and GeminiCoachClient ("gemini-4-hydrogen",
+ *    ThinkingLevel.LOW), awarding +35/+50 XP and unlocking the Unit Crown on Boss Roleplay completion.
  *
  * Primary Use Cases:
- * 1. Track Selection: Switches CareerTrack and updates today's DrillPrompt preview cleanly.
- * 2. Live 60s Recording & Sample Fallback: Drives the tabular countdown ring, RECORD_AUDIO
- *    permission handling, manual transcript edits, and "Try Sample Speech" duration/pause loading.
- * 3. Post-Drill Coaching & Retry: Evaluates speech with Gemini 4 and supports one-tap retry on
- *    network, timeout, or API failures without losing the user's transcript or local telemetry.
+ * 1. Top-Bar Domain & Theme Switching: Instant domain & palette transitions.
+ * 2. Winding 4-Lesson Path Progression: Supports both sequential progression and tap-any-node demos.
+ * 3. Zero-Burn Voice & Boss Coaching: Local telemetry + grounded Gemini 4 rewrites + character reactions.
  */
 package com.speakstreak.app.ui.viewmodel
 
@@ -28,12 +30,18 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.speakstreak.app.ai.GeminiCoachClient
 import com.speakstreak.app.config.AppConfig
+import com.speakstreak.app.data.LessonCatalog
+import com.speakstreak.app.data.ProgressStore
 import com.speakstreak.app.data.PromptCatalog
 import com.speakstreak.app.data.StreakStore
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.model.CareerTrack
+import com.speakstreak.app.model.CoachCharacter
 import com.speakstreak.app.model.DrillPrompt
+import com.speakstreak.app.model.Lesson
+import com.speakstreak.app.model.LessonType
 import com.speakstreak.app.model.SpeechTelemetry
+import com.speakstreak.app.speech.CharacterVoicePlayer
 import com.speakstreak.app.speech.SpeechCaptureListener
 import com.speakstreak.app.speech.SpeechCaptureManager
 import com.speakstreak.app.speech.SpeechCaptureState
@@ -53,28 +61,51 @@ import kotlinx.coroutines.launch
 import kotlin.math.max
 
 /**
- * Shared MVVM ViewModel exposing a single immutable StateFlow<SpeakStreakUiState> for all screens.
+ * Shared MVVM ViewModel exposing one immutable StateFlow<SpeakStreakUiState> across all screens.
  *
- * @property application Application context backing StreakStore, SpeechModelHelper, and SpeechCaptureManager.
+ * @property application Application context backing stores, TTS, STT, and Gemini 4 coaching.
  */
 class SpeakStreakViewModel(application: Application) : AndroidViewModel(application) {
 
     private val streakStore = StreakStore(application.applicationContext)
+    private val progressStore = ProgressStore(application.applicationContext)
     private val coachClient = GeminiCoachClient(modelName = AppConfig.DEFAULT_COACH_MODEL)
     private val speechModelHelper = SpeechModelHelper(application.applicationContext)
 
+    private val initialTrack: CareerTrack = progressStore.getActiveDomain()
+    private val initialCompletedIds: Set<String> = progressStore.getCompletedLessonIds()
+    private val initialActiveLesson: Lesson = resolveDefaultActiveLesson(
+        track = initialTrack,
+        completedIds = initialCompletedIds,
+    )
+
     private val _uiState = MutableStateFlow(
         SpeakStreakUiState(
+            isDarkTheme = progressStore.isDarkTheme(),
+            selectedTrack = initialTrack,
+            activeLesson = initialActiveLesson,
+            activePrompt = initialActiveLesson.drillPrompt ?: PromptCatalog.getPromptForTrack(initialTrack),
             streakDays = streakStore.getStreakCount(),
             lastCompletedDate = streakStore.getLastCompletedDate(),
+            totalXp = progressStore.getTotalXp(),
+            completedLessonIds = initialCompletedIds,
         ),
     )
 
-    /** Single immutable UI state stream observed by TrackSelectionScreen, DrillRecorderScreen, and CoachingResultScreen. */
+    /** Single immutable UI state stream observed by MainActivity and all SpeakStreak screens. */
     val uiState: StateFlow<SpeakStreakUiState> = _uiState.asStateFlow()
 
     private var timerJob: Job? = null
     private var coachingJob: Job? = null
+
+    private val characterVoicePlayer = CharacterVoicePlayer(
+        context = application.applicationContext,
+        onSpeakingStateChanged = { speaking ->
+            _uiState.update { current ->
+                current.copy(isCharacterSpeaking = speaking)
+            }
+        },
+    )
 
     private val speechCaptureManager = SpeechCaptureManager(
         context = application.applicationContext,
@@ -196,6 +227,22 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
+     * Toggles between Duolingo Dark (#131F24) and Light (#FFFFFF) themes purely via reactive
+     * StateFlow state and persists the choice in ProgressStore without recreating the Activity.
+     */
+    fun toggleTheme() {
+        val nextDark = !_uiState.value.isDarkTheme
+        SpeakStreakLogger.logFunctionCall(
+            fn = "SpeakStreakViewModel.toggleTheme",
+            params = mapOf("isDarkTheme" to nextDark),
+        )
+        progressStore.setDarkTheme(nextDark)
+        _uiState.update { current ->
+            current.copy(isDarkTheme = nextDark)
+        }
+    }
+
+    /**
      * Runs a non-blocking API 33+ check for the "en-IN" on-device speech recognition model and
      * updates SpeakStreakUiState.speechModelState for compact UI status display.
      */
@@ -215,7 +262,8 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
-     * Selects a workplace CareerTrack and refreshes today's DrillPrompt preview.
+     * Switches the active CareerTrack from the top-bar Domain Switcher, persists the selection,
+     * and points activeLesson at the track's next uncompleted lesson node.
      *
      * @param track Newly selected CareerTrack.
      */
@@ -224,26 +272,245 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             fn = "SpeakStreakViewModel.selectTrack",
             params = mapOf("track" to track.name),
         )
-        val prompt = PromptCatalog.getPromptForTrack(track)
+        characterVoicePlayer.stop()
+        stopCaptureSession(targetState = SpeechCaptureState.READY)
+        progressStore.setActiveDomain(track)
+
         _uiState.update { current ->
-            if (current.isSampleSpeechEnabled) {
-                current.copy(
-                    selectedTrack = track,
-                    activePrompt = prompt,
-                    committedTranscript = prompt.sampleTranscript,
-                    partialTranscript = "",
-                    elapsedSeconds = prompt.sampleDurationSeconds,
-                    remainingSeconds = (AppConfig.DRILL_DURATION_SECONDS - prompt.sampleDurationSeconds).coerceAtLeast(0),
-                    measuredLongestPauseMs = prompt.sampleLongestPauseMs,
-                    transcriptErrorMessage = null,
-                )
+            val nextLesson = resolveDefaultActiveLesson(track, current.completedLessonIds)
+            val prompt = nextLesson.drillPrompt ?: PromptCatalog.getPromptForTrack(track)
+            current.copy(
+                selectedTrack = track,
+                activeLesson = nextLesson,
+                activePrompt = prompt,
+                selectedOptionId = null,
+                struckChipIndices = emptySet(),
+                skillCheckSubmitted = false,
+                skillCheckPassed = false,
+                skillFeedbackText = "",
+                lastSkillEarnedXp = 0,
+                isSampleSpeechEnabled = false,
+                committedTranscript = "",
+                partialTranscript = "",
+                elapsedSeconds = 0,
+                remainingSeconds = AppConfig.DRILL_DURATION_SECONDS,
+                measuredLongestPauseMs = null,
+                transcriptErrorMessage = null,
+            )
+        }
+    }
+
+    /**
+     * Opens any of the 4 lesson nodes on HomePathScreen (supporting both sequential play and
+     * tap-any-node demo flexibility) and resets interactive or voice drill state cleanly.
+     *
+     * @param lesson Lesson node tapped by the user.
+     */
+    fun openLesson(lesson: Lesson) {
+        SpeakStreakLogger.logFunctionCall(
+            fn = "SpeakStreakViewModel.openLesson",
+            params = mapOf(
+                "lessonId" to lesson.id,
+                "type" to lesson.type.name,
+                "stepNumber" to lesson.stepNumber,
+            ),
+        )
+        characterVoicePlayer.stop()
+        stopCaptureSession(targetState = SpeechCaptureState.READY)
+        val resolvedPrompt = lesson.drillPrompt ?: PromptCatalog.getPromptForTrack(lesson.track)
+
+        _uiState.update { current ->
+            current.copy(
+                selectedTrack = lesson.track,
+                activeLesson = lesson,
+                activePrompt = resolvedPrompt,
+                selectedOptionId = null,
+                struckChipIndices = emptySet(),
+                skillCheckSubmitted = false,
+                skillCheckPassed = false,
+                skillFeedbackText = "",
+                lastSkillEarnedXp = 0,
+                remainingSeconds = AppConfig.DRILL_DURATION_SECONDS,
+                elapsedSeconds = 0,
+                isRecording = false,
+                captureState = SpeechCaptureState.READY,
+                committedTranscript = "",
+                partialTranscript = "",
+                isSampleSpeechEnabled = false,
+                measuredLongestPauseMs = null,
+                transcriptErrorMessage = null,
+            )
+        }
+    }
+
+    /**
+     * Toggles Indian English ("en-IN") character voice playback for a speech bubble.
+     * Automatically pauses active mic capture if needed so audio streams never collide.
+     *
+     * @param text Spoken line to play.
+     * @param character CoachCharacter persona voicing the line.
+     */
+    fun toggleCharacterVoice(text: String, character: CoachCharacter) {
+        SpeakStreakLogger.logFunctionCall(
+            fn = "SpeakStreakViewModel.toggleCharacterVoice",
+            params = mapOf(
+                "character" to character.name,
+                "wasSpeaking" to _uiState.value.isCharacterSpeaking,
+            ),
+        )
+        if (_uiState.value.isCharacterSpeaking) {
+            characterVoicePlayer.stop()
+            return
+        }
+        if (_uiState.value.isRecording) {
+            stopCaptureSession(targetState = SpeechCaptureState.PAUSED)
+        }
+        characterVoicePlayer.speak(text = text, character = character)
+    }
+
+    /**
+     * Stops any active character TTS playback (used when navigating away from a lesson screen).
+     */
+    fun stopCharacterVoice() {
+        SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakViewModel.stopCharacterVoice")
+        characterVoicePlayer.stop()
+    }
+
+    /**
+     * Selects a candidate answer option ("A", "B", or "C") inside Lesson 1 (SHARP_OPENER).
+     *
+     * @param optionId Selected MultipleChoiceOption ID.
+     */
+    fun selectMultipleChoiceOption(optionId: String) {
+        SpeakStreakLogger.logFunctionCall(
+            fn = "SpeakStreakViewModel.selectMultipleChoiceOption",
+            params = mapOf("optionId" to optionId),
+        )
+        if (_uiState.value.skillCheckSubmitted) return
+        _uiState.update { current ->
+            current.copy(selectedOptionId = optionId)
+        }
+    }
+
+    /**
+     * Toggles strikeout state on a word chip inside Lesson 2 (CUT_THE_FLUFF).
+     *
+     * @param chipIndex Index of the tapped WordChipItem.
+     */
+    fun toggleWordChip(chipIndex: Int) {
+        SpeakStreakLogger.logFunctionCall(
+            fn = "SpeakStreakViewModel.toggleWordChip",
+            params = mapOf("chipIndex" to chipIndex),
+        )
+        if (_uiState.value.skillCheckSubmitted) return
+        _uiState.update { current ->
+            val nextSet = if (chipIndex in current.struckChipIndices) {
+                current.struckChipIndices - chipIndex
             } else {
-                current.copy(
-                    selectedTrack = track,
-                    activePrompt = prompt,
-                    transcriptErrorMessage = null,
-                )
+                current.struckChipIndices + chipIndex
             }
+            current.copy(struckChipIndices = nextSet)
+        }
+    }
+
+    /**
+     * Evaluates the user's answer in Lesson 1 (SHARP_OPENER) or Lesson 2 (CUT_THE_FLUFF),
+     * revealing Duolingo's slide-up green ("Nice!") or coral red ("Almost!") check banner,
+     * and persisting XP + calendar streak on success.
+     */
+    fun submitSkillCheck() {
+        val snapshot = _uiState.value
+        val lesson = snapshot.activeLesson
+        SpeakStreakLogger.logFunctionCall(
+            fn = "SpeakStreakViewModel.submitSkillCheck",
+            params = mapOf(
+                "lessonId" to lesson.id,
+                "lessonType" to lesson.type.name,
+            ),
+        )
+
+        when (lesson.type) {
+            LessonType.SHARP_OPENER -> {
+                val chosen = lesson.multipleChoiceOptions.firstOrNull {
+                    it.id == snapshot.selectedOptionId
+                } ?: return
+
+                if (chosen.isCorrect) {
+                    val progressUpdate = progressStore.recordLessonCompleted(lesson)
+                    val streakUpdate = streakStore.recordCompletion()
+                    _uiState.update { current ->
+                        current.copy(
+                            completedLessonIds = progressUpdate.completedLessonIds,
+                            totalXp = progressUpdate.totalXp,
+                            streakDays = streakUpdate.streakDays,
+                            lastCompletedDate = streakUpdate.lastCompletedDate,
+                            skillCheckSubmitted = true,
+                            skillCheckPassed = true,
+                            skillFeedbackText = chosen.feedback,
+                            lastSkillEarnedXp = progressUpdate.xpEarnedThisRep,
+                        )
+                    }
+                } else {
+                    _uiState.update { current ->
+                        current.copy(
+                            skillCheckSubmitted = true,
+                            skillCheckPassed = false,
+                            skillFeedbackText = chosen.feedback,
+                            lastSkillEarnedXp = 0,
+                        )
+                    }
+                }
+            }
+
+            LessonType.CUT_THE_FLUFF -> {
+                val expectedFluffIndices = lesson.wordChips
+                    .filter { it.isFluff }
+                    .map { it.index }
+                    .toSet()
+                val isExactMatch = snapshot.struckChipIndices == expectedFluffIndices
+
+                if (isExactMatch) {
+                    val progressUpdate = progressStore.recordLessonCompleted(lesson)
+                    val streakUpdate = streakStore.recordCompletion()
+                    _uiState.update { current ->
+                        current.copy(
+                            completedLessonIds = progressUpdate.completedLessonIds,
+                            totalXp = progressUpdate.totalXp,
+                            streakDays = streakUpdate.streakDays,
+                            lastCompletedDate = streakUpdate.lastCompletedDate,
+                            skillCheckSubmitted = true,
+                            skillCheckPassed = true,
+                            skillFeedbackText = "Pure signal: \"${lesson.cleanTargetSentence}\"",
+                            lastSkillEarnedXp = progressUpdate.xpEarnedThisRep,
+                        )
+                    }
+                } else {
+                    _uiState.update { current ->
+                        current.copy(
+                            skillCheckSubmitted = true,
+                            skillCheckPassed = false,
+                            skillFeedbackText = "Strike out every filler chip (um, uh, basically, actually, like, you know) while keeping all core facts untouched.",
+                            lastSkillEarnedXp = 0,
+                        )
+                    }
+                }
+            }
+
+            else -> Unit
+        }
+    }
+
+    /**
+     * Dismisses a failed skill check banner so the learner can revise their selection immediately.
+     */
+    fun retrySkillCheck() {
+        SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakViewModel.retrySkillCheck")
+        _uiState.update { current ->
+            current.copy(
+                skillCheckSubmitted = false,
+                skillCheckPassed = false,
+                skillFeedbackText = "",
+            )
         }
     }
 
@@ -253,8 +520,12 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     fun prepareFreshDrill() {
         SpeakStreakLogger.logFunctionCall(
             fn = "SpeakStreakViewModel.prepareFreshDrill",
-            params = mapOf("track" to _uiState.value.selectedTrack.name),
+            params = mapOf(
+                "track" to _uiState.value.selectedTrack.name,
+                "lessonId" to _uiState.value.activeLesson.id,
+            ),
         )
+        characterVoicePlayer.stop()
         stopCaptureSession(targetState = SpeechCaptureState.READY)
         _uiState.update { current ->
             current.copy(
@@ -272,8 +543,8 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
-     * Starts live API 33+ on-device SpeechRecognizer capture (with domain biasing for the selected
-     * CareerTrack) and the 60-second countdown timer after verifying RECORD_AUDIO permission.
+     * Halts any active character TTS playback first, verifies RECORD_AUDIO permission, and starts
+     * live API 33+ on-device SpeechRecognizer capture + the 60-second countdown timer.
      */
     fun startRecording() {
         val activeTrack = _uiState.value.selectedTrack
@@ -284,6 +555,10 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 "remainingSeconds" to _uiState.value.remainingSeconds,
             ),
         )
+
+        // CRITICAL: Stop character TTS immediately so microphone capture never records TTS audio.
+        characterVoicePlayer.stop()
+
         if (!speechCaptureManager.hasRecordAudioPermission()) {
             _uiState.update { current ->
                 current.copy(
@@ -387,7 +662,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
      * Toggles the "Try Sample Speech" fallback mode for emulator or no-mic verification,
      * loading the active DrillPrompt's sampleTranscript, sampleDurationSeconds, and sampleLongestPauseMs.
      *
-     * @param enabled True to populate the track's bundled sample metadata; false to clear and reset.
+     * @param enabled True to populate the lesson's bundled sample metadata; false to clear and reset.
      */
     fun toggleSampleSpeech(enabled: Boolean) {
         SpeakStreakLogger.logFunctionCall(
@@ -395,6 +670,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             params = mapOf(
                 "enabled" to enabled,
                 "track" to _uiState.value.selectedTrack.name,
+                "lessonId" to _uiState.value.activeLesson.id,
             ),
         )
         stopCaptureSession(
@@ -436,6 +712,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
      * @return True when coaching evaluation launched cleanly; false if guarded due to blank/short text.
      */
     fun requestGeminiCoaching(): Boolean {
+        characterVoicePlayer.stop()
         if (_uiState.value.isRecording) {
             stopCaptureSession(targetState = SpeechCaptureState.PAUSED)
         }
@@ -448,6 +725,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             fn = "SpeakStreakViewModel.requestGeminiCoaching",
             params = mapOf(
                 "track" to snapshot.selectedTrack.name,
+                "lessonId" to snapshot.activeLesson.id,
                 "charLength" to finalTranscript.length,
                 "wordCount" to wordCount,
                 "elapsedSeconds" to snapshot.elapsedSeconds,
@@ -477,6 +755,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         )
 
         launchCoachingEvaluation(
+            lesson = snapshot.activeLesson,
             drillPrompt = snapshot.activePrompt,
             transcript = finalTranscript,
             telemetry = telemetry,
@@ -485,12 +764,13 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
-     * Retries a failed Gemini coaching request using the preserved transcript and local telemetry.
+     * Retries a failed Gemini coaching request using the preserved lesson, transcript, and telemetry.
      */
     fun retryLastCoachingRequest() {
         SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakViewModel.retryLastCoachingRequest")
         val errorState = _uiState.value.coachingState as? CoachingUiState.Error ?: return
         launchCoachingEvaluation(
+            lesson = errorState.lesson,
             drillPrompt = errorState.drillPrompt,
             transcript = errorState.originalTranscript,
             telemetry = errorState.telemetry,
@@ -499,13 +779,15 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
 
     /**
      * Launches the asynchronous Firebase AI Logic call with timeout, cancellation preservation,
-     * calendar-day StreakStore.recordCompletion() on success, and transparent error propagation.
+     * XP + Unit Crown persistence in ProgressStore, and calendar-day StreakStore.recordCompletion().
      *
+     * @param lesson Active Lesson (Voice Drill or Boss Roleplay).
      * @param drillPrompt Active DrillPrompt specifying scenario and framework.
      * @param transcript User's verbatim spoken or edited transcript.
      * @param telemetry Verified local SpeechTelemetry snapshot.
      */
     private fun launchCoachingEvaluation(
+        lesson: Lesson,
         drillPrompt: DrillPrompt,
         transcript: String,
         telemetry: SpeechTelemetry,
@@ -516,6 +798,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 current.copy(
                     transcriptErrorMessage = null,
                     coachingState = CoachingUiState.Loading(
+                        lesson = lesson,
                         drillPrompt = drillPrompt,
                         originalTranscript = transcript,
                         telemetry = telemetry,
@@ -528,44 +811,60 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                     transcript = transcript,
                     telemetry = telemetry,
                 )
+                val progressUpdate = progressStore.recordLessonCompleted(lesson)
                 val streakUpdate = streakStore.recordCompletion()
                 _uiState.update { current ->
                     current.copy(
+                        completedLessonIds = progressUpdate.completedLessonIds,
+                        totalXp = progressUpdate.totalXp,
                         streakDays = streakUpdate.streakDays,
                         lastCompletedDate = streakUpdate.lastCompletedDate,
                         coachingState = CoachingUiState.Success(
+                            lesson = lesson,
                             drillPrompt = drillPrompt,
                             originalTranscript = transcript,
                             telemetry = telemetry,
                             result = coachingResult,
+                            xpEarned = progressUpdate.xpEarnedThisRep,
+                            unlockedCrownNow = progressUpdate.unlockedCrownNow,
                             streakIncrementedThisDrill = streakUpdate.incrementedToday,
                         ),
                     )
                 }
             } catch (e: TimeoutCancellationException) {
-                SpeakStreakLogger.logError("SpeakStreakViewModel.launchCoachingEvaluation", "Coaching timed out", e)
+                SpeakStreakLogger.logError(
+                    context = "SpeakStreakViewModel.launchCoachingEvaluation",
+                    message = "Coaching timed out",
+                    throwable = e,
+                )
                 _uiState.update { current ->
                     current.copy(
                         coachingState = CoachingUiState.Error(
+                            lesson = lesson,
                             drillPrompt = drillPrompt,
                             originalTranscript = transcript,
                             telemetry = telemetry,
-                            message = "Gemini coaching timed out after 60 seconds. Check your network and tap Retry Coaching.",
+                            message = "Gemini coaching timed out after 60 seconds. Check your network and tap RETRY COACHING.",
                         ),
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                SpeakStreakLogger.logError("SpeakStreakViewModel.launchCoachingEvaluation", "Coaching failed", e)
+                SpeakStreakLogger.logError(
+                    context = "SpeakStreakViewModel.launchCoachingEvaluation",
+                    message = "Coaching failed",
+                    throwable = e,
+                )
                 _uiState.update { current ->
                     current.copy(
                         coachingState = CoachingUiState.Error(
+                            lesson = lesson,
                             drillPrompt = drillPrompt,
                             originalTranscript = transcript,
                             telemetry = telemetry,
                             message = e.localizedMessage?.takeIf { it.isNotBlank() }
-                                ?: "Unable to reach Gemini coaching right now. Please tap Retry Coaching.",
+                                ?: "Unable to reach Gemini coaching right now. Please tap RETRY COACHING.",
                         ),
                     )
                 }
@@ -631,12 +930,25 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
-     * Releases all coroutines and destroys SpeechCaptureManager and SpeechModelHelper cleanly.
+     * Picks the first uncompleted lesson in a CareerTrack (or Lesson 1 when all 4 are completed).
+     *
+     * @param track Target CareerTrack.
+     * @param completedIds Persisted completed lesson IDs.
+     * @return Next active Lesson node.
+     */
+    private fun resolveDefaultActiveLesson(track: CareerTrack, completedIds: Set<String>): Lesson {
+        val lessons = LessonCatalog.getLessonsForTrack(track)
+        return lessons.firstOrNull { it.id !in completedIds } ?: lessons.first()
+    }
+
+    /**
+     * Releases all coroutines and destroys CharacterVoicePlayer, SpeechCaptureManager, and SpeechModelHelper.
      */
     override fun onCleared() {
         SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakViewModel.onCleared")
         stopTimerOnly()
         coachingJob?.cancel()
+        characterVoicePlayer.shutdown()
         speechCaptureManager.destroy()
         speechModelHelper.destroy()
         super.onCleared()

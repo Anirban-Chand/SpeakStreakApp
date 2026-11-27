@@ -1,56 +1,66 @@
 /*
- * Feature: SpeakStreak Stitch Color Palette Tokens (Color)
+ * Feature: Authentic Duolingo Light & Dark Color Tokens (Color)
  *
  * Detailed Overview:
- * Centralizes all dark-mode Bento color tokens exported from SpeakStreak's Stitch design
- * specifications (#0C0524 canvas, #1C113B cards, #26184F elevated surfaces, #A683FB primary,
- * #FF8AAF secondary, #6366F1 tertiary, and semantic telemetry hues). Keeping every color value
- * strictly in this theme file guarantees zero hardcoded hex strings inside Composables.
+ * Maps centralized Duolingo color hex constants from AppConfig into Compose Color instances for
+ * both Dark Mode (#131F24 canvas, #1B2B32 card, #2B3E47 border, #FFFFFF text, #8CA0AB muted) and
+ * Light Mode (#FFFFFF canvas, #F7F7F7 card, #E5E5E5 border, #3C3C3C text, #777777 muted), alongside
+ * Duolingo's signature brand accents and 3D bottom lip shades:
+ * - Feather Green (#58CC02, lip #46A302 dark / #58A700 light)
+ * - Sky Blue (#1CB0F6, lip #1899D6)
+ * - Streak Orange (#FF9600, lip #D67E00)
+ * - Coral Red (#FF4B4B, lip #EA2B2B)
+ * - Crown Gold (#FFC800, lip #D9A600)
+ * - Mastery Purple (#CE82FF, lip #A559D9)
  *
  * Primary Use Cases:
- * 1. Material 3 ColorScheme Mapping: Feeds SpeakStreakTheme's darkColorScheme.
- * 2. Semantic Telemetry Indicators: Supplies Success (#34D399), Warning (#FBBF24), and Error
- *    (#FB7185) colors for WPM pace, filler detection, pause steadiness, and error cards.
+ * 1. Dual Theme ColorSchemes: Powers SpeakStreakTheme's reactive Dark and Light Material 3 palettes.
+ * 2. Tactile 3D Controls: Supplies matching face + 4dp darker bottom lip colors for Duo3DButton
+ *    and DuoLessonNode without hardcoding hex literals inside UI composables.
  */
 package com.speakstreak.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.speakstreak.app.config.AppConfig
 
-/** Primary lavender accent used for CTAs, Clarity Score ring, and active icons. */
-val SpeakPrimary = Color(0xFFA683FB)
-val SpeakOnPrimary = Color(0xFF0C0524)
+// Dark Mode Surfaces & Text
+val DuoDarkCanvas = Color(AppConfig.DUO_DARK_CANVAS_HEX)
+val DuoDarkCard = Color(AppConfig.DUO_DARK_CARD_HEX)
+val DuoDarkElevated = Color(AppConfig.DUO_DARK_ELEVATED_HEX)
+val DuoDarkBorder = Color(AppConfig.DUO_DARK_BORDER_HEX)
+val DuoDarkText = Color(AppConfig.DUO_DARK_TEXT_HEX)
+val DuoDarkMuted = Color(AppConfig.DUO_DARK_MUTED_HEX)
 
-/** Coral pink secondary accent used for streak flame, active mic FAB, Top Fix bar, and filler highlights. */
-val SpeakSecondary = Color(0xFFFF8AAF)
-val SpeakOnSecondary = Color(0xFF0C0524)
+// Light Mode Surfaces & Text
+val DuoLightCanvas = Color(AppConfig.DUO_LIGHT_CANVAS_HEX)
+val DuoLightCard = Color(AppConfig.DUO_LIGHT_CARD_HEX)
+val DuoLightElevated = Color(AppConfig.DUO_LIGHT_ELEVATED_HEX)
+val DuoLightBorder = Color(AppConfig.DUO_LIGHT_BORDER_HEX)
+val DuoLightText = Color(AppConfig.DUO_LIGHT_TEXT_HEX)
+val DuoLightMuted = Color(AppConfig.DUO_LIGHT_MUTED_HEX)
 
-/** Electric indigo tertiary accent used for selected track borders and PREP/STAR step badges. */
-val SpeakTertiary = Color(0xFF6366F1)
-val SpeakOnTertiary = Color(0xFF070707)
+// Brand Accents & 3D Lips (Shared Across Dark & Light Modes)
+val DuoFeatherGreen = Color(AppConfig.DUO_FEATHER_GREEN_HEX)
+val DuoFeatherGreenLipDark = Color(AppConfig.DUO_GREEN_LIP_DARK_HEX)
+val DuoFeatherGreenLipLight = Color(AppConfig.DUO_GREEN_LIP_LIGHT_HEX)
 
-/** Deep midnight violet application canvas background. */
-val SpeakNeutral = Color(0xFF0C0524)
+val DuoSkyBlue = Color(AppConfig.DUO_SKY_BLUE_HEX)
+val DuoSkyBlueLip = Color(AppConfig.DUO_SKY_BLUE_LIP_HEX)
 
-/** Standard dark Bento card surface color. */
-val SpeakSurface = Color(0xFF1C113B)
+val DuoStreakOrange = Color(AppConfig.DUO_STREAK_ORANGE_HEX)
+val DuoStreakOrangeLip = Color(AppConfig.DUO_STREAK_ORANGE_LIP_HEX)
 
-/** Elevated tile, transcript box, and telemetry sub-card surface color. */
-val SpeakSurfaceElevated = Color(0xFF26184F)
+val DuoCoralRed = Color(AppConfig.DUO_CORAL_RED_HEX)
+val DuoCoralRedLip = Color(AppConfig.DUO_CORAL_RED_LIP_HEX)
 
-/** High-contrast primary foreground text color. */
-val SpeakOnSurface = Color(0xFFF8F7FC)
+val DuoCrownGold = Color(AppConfig.DUO_CROWN_GOLD_HEX)
+val DuoCrownGoldLip = Color(AppConfig.DUO_CROWN_GOLD_LIP_HEX)
 
-/** Muted lavender-gray secondary text color for captions and metadata. */
-val SpeakOnSurfaceMuted = Color(0xFFB8B0D0)
+val DuoMasteryPurple = Color(AppConfig.DUO_MASTERY_PURPLE_HEX)
+val DuoMasteryPurpleLip = Color(AppConfig.DUO_MASTERY_PURPLE_LIP_HEX)
 
-/** Subtle 1dp structural card border stroke. */
-val SpeakBorderSubtle = Color(0xFF342466)
-
-/** Semantic green for target WPM (125-155), steady pauses, and rewritten transcript headers. */
-val SpeakSuccess = Color(0xFF34D399)
-
-/** Semantic amber for filler warnings and out-of-range speaking pace cues. */
-val SpeakWarning = Color(0xFFFBBF24)
-
-/** Semantic coral-red for rushing warnings, denied permissions, and genuine AI error states. */
-val SpeakError = Color(0xFFFB7185)
+// Subtle Tinted Feedback Banner Surfaces
+val DuoCorrectBannerDark = Color(0xFF173518)
+val DuoCorrectBannerLight = Color(0xFFD7FFB8)
+val DuoWrongBannerDark = Color(0xFF38191E)
+val DuoWrongBannerLight = Color(0xFFFFDFE0)

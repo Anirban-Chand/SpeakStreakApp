@@ -49,6 +49,9 @@ private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store
 private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
+@Volatile
+private var isAppCheckConfigured: Boolean = false
+
 /**
  * Initializes Firebase via Firebase.initialize(context) and installs the appropriate App Check
  * provider factory via Firebase.appCheck.installAppCheckProviderFactory(...).
@@ -64,9 +67,11 @@ fun configureAppCheck(context: Context, intent: Intent?) {
         params = mapOf(
             "isDebug" to BuildConfig.DEBUG,
             "hasIntent" to (intent != null),
+            "alreadyConfigured" to isAppCheckConfigured,
             "packageName" to context.packageName,
         ),
     )
+    if (isAppCheckConfigured) return
     try {
         if (FirebaseApp.getApps(context).isEmpty()) {
             Firebase.initialize(context = context)
@@ -138,6 +143,7 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                 Log.e(TAG, "recaptcha_site_key string resource not found in package.")
             }
         }
+        isAppCheckConfigured = true
     } catch (e: Exception) {
         Log.e(TAG, "Failed to initialize Firebase App Check", e)
         SpeakStreakLogger.logError("configureAppCheck", "Failed to initialize Firebase App Check", e)

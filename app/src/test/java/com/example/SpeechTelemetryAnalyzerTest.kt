@@ -1,25 +1,26 @@
 /*
- * Feature: Pure JVM Unit Tests for Telemetry, StreakStore, API 33+ STT Helpers, Gemini 4 Schema & Logger (SpeechTelemetryAnalyzerTest)
+ * Feature: Pure JVM Unit Tests for Telemetry, Duolingo Curriculum, Characters, ProgressStore, StreakStore, API 33+ STT & Gemini 4 (SpeechTelemetryAnalyzerTest)
  *
  * Detailed Overview:
  * Comprehensive pure-JVM unit test suite verifying SpeakStreak's deterministic on-device layers
  * without requiring an emulator or network access:
- * 1. PromptCatalog Verification: Confirms all 6 Indian workplace career tracks provide realistic
- *    scenarios, messy filler-containing sampleTranscripts, sampleDurationSeconds, and sampleLongestPauseMs.
- * 2. TelemetryEngine Verification: Validates WPM cadence classification (125-155 target, >= 170 rushing),
+ * 1. PromptCatalog & LessonCatalog Verification: Confirms all 6 Indian workplace career tracks
+ *    provide 24 total Duolingo path lessons (4 per track: +15/+20/+35/+50 XP), valid multiple-choice
+ *    and word-chip challenges, and realistic messy sample speech on both Lesson 3 and Lesson 4.
+ * 2. CoachCharacter & ProgressStore Verification: Validates Clarity Score reaction tiers (<65
+ *    SKEPTICAL, 65-79 HAPPY, >=80 CHEERING) and XP/Crown persistence transitions.
+ * 3. TelemetryEngine Verification: Validates WPM cadence classification (125-155 target, >= 170 rushing),
  *    whole-word/whole-phrase filler detection + fillerCountsByWord without substring false positives,
  *    and millisecond pause tracking.
- * 3. RmsPauseTracker & SpeechCaptureManager Verification: Validates RMS pause transitions,
+ * 4. RmsPauseTracker & SpeechCaptureManager Verification: Validates RMS pause transitions,
  *    CONFIDENCE_SCORES best-hypothesis selection, SpeechModelHelper locale matching, and API 33+
  *    AppConfig STT constants & DOMAIN_BIASING_STRINGS.
- * 4. StreakStore Verification: Validates calendar-day streak rules (first completion -> 1, same day
- *    -> unchanged, consecutive day -> +1, missed > 1 day -> reset to 1).
- * 5. Gemini 4 Schema & Logger Verification: Confirms ThinkingLevel.LOW, omitted temperature/topP/topK,
- *    COACH_SYSTEM_INSTRUCTION, and SpeakStreakLogger redaction/inline-data stripping.
+ * 5. StreakStore, Gemini 4 Schema & Logger Verification: Validates calendar-day streak rules,
+ *    ThinkingLevel.LOW, omitted temperature/topP/topK, and SpeakStreakLogger sanitization.
  *
  * Primary Use Cases:
  * 1. Fast Automated Regression Testing: Runs deterministically in ~3s via Gradle JVM unit tests.
- * 2. Architecture Contract Auditing: Guards StreakStore calendar math, API 33+ STT config, and Gemini 4 rules.
+ * 2. Architecture Contract Auditing: Guards curriculum integrity, XP/Streak math, STT, and Gemini 4 rules.
  */
 package com.example
 
@@ -27,10 +28,15 @@ import com.google.firebase.ai.type.ThinkingLevel
 import com.speakstreak.app.ai.CoachingSchemaFactory
 import com.speakstreak.app.ai.GeminiCoachClient
 import com.speakstreak.app.config.AppConfig
+import com.speakstreak.app.data.LessonCatalog
+import com.speakstreak.app.data.ProgressStore
 import com.speakstreak.app.data.PromptCatalog
 import com.speakstreak.app.data.StreakStore
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.model.CareerTrack
+import com.speakstreak.app.model.CharacterMood
+import com.speakstreak.app.model.CoachCharacter
+import com.speakstreak.app.model.LessonType
 import com.speakstreak.app.model.PaceStatus
 import com.speakstreak.app.speech.RmsPauseTracker
 import com.speakstreak.app.speech.SpeechCaptureManager
@@ -45,10 +51,109 @@ import org.junit.Test
 import java.time.LocalDate
 
 /**
- * Pure JVM unit tests validating PromptCatalog, TelemetryEngine, RmsPauseTracker, StreakStore,
- * API 33+ STT helpers, Gemini 4 config, and SpeakStreakLogger.
+ * Pure JVM unit tests validating LessonCatalog, CoachCharacter, ProgressStore, PromptCatalog,
+ * TelemetryEngine, RmsPauseTracker, StreakStore, API 33+ STT helpers, Gemini 4 config, and Logger.
  */
 class SpeechTelemetryAnalyzerTest {
+
+    /**
+     * Verifies all 6 workplace domains in LessonCatalog expose 4 sequential lessons (+15/+20/+35/+50 XP),
+     * valid interactive skill items, and grounded DrillPrompts with messy sample speech on Lessons 3 & 4.
+     */
+    @Test
+    fun `lesson catalog defines 24 gamified lessons across 6 domains with valid xp and boss crowns`() {
+        val metas = LessonCatalog.getAllUnitMetas()
+        assertEquals(6, metas.size)
+
+        for (track in CareerTrack.entries) {
+            val lessons = LessonCatalog.getLessonsForTrack(track)
+            assertEquals("Expected 4 lessons for $track", AppConfig.LESSONS_PER_DOMAIN, lessons.size)
+
+            val l1 = lessons[0]
+            assertEquals(LessonType.SHARP_OPENER, l1.type)
+            assertEquals(AppConfig.XP_LESSON_1_SHARP_OPENER, l1.xpReward)
+            assertEquals(3, l1.multipleChoiceOptions.size)
+            assertEquals(1, l1.multipleChoiceOptions.count { it.isCorrect })
+
+            val l2 = lessons[1]
+            assertEquals(LessonType.CUT_THE_FLUFF, l2.type)
+            assertEquals(AppConfig.XP_LESSON_2_CUT_THE_FLUFF, l2.xpReward)
+            assertTrue(l2.wordChips.count { it.isFluff } >= 3)
+            assertTrue(l2.wordChips.count { !it.isFluff } >= 3)
+            assertTrue(l2.cleanTargetSentence.isNotBlank())
+
+            val l3 = lessons[2]
+            assertEquals(LessonType.VOICE_DRILL, l3.type)
+            assertEquals(AppConfig.XP_LESSON_3_VOICE_DRILL, l3.xpReward)
+            assertNotNull(l3.drillPrompt)
+            assertFalse(l3.awardsCrown)
+
+            val l4 = lessons[3]
+            assertEquals(LessonType.BOSS_ROLEPLAY, l4.type)
+            assertEquals(AppConfig.XP_LESSON_4_BOSS_ROLEPLAY, l4.xpReward)
+            assertNotNull(l4.drillPrompt)
+            assertTrue(l4.awardsCrown)
+
+            val bossPrompt = requireNotNull(l4.drillPrompt)
+            val bossTelemetry = TelemetryEngine.analyze(
+                transcript = bossPrompt.sampleTranscript,
+                elapsedSeconds = 0,
+                measuredLongestPauseMs = null,
+                isSampleSpeech = true,
+                sampleDurationSeconds = bossPrompt.sampleDurationSeconds,
+                sampleLongestPauseMs = bossPrompt.sampleLongestPauseMs,
+            )
+            assertTrue(
+                "Expected boss sample transcript for $track to contain >= 3 fillers",
+                bossTelemetry.fillerCount >= 3,
+            )
+        }
+    }
+
+    /**
+     * Verifies CoachCharacter.reactionForScore maps Clarity Scores deterministically to SKEPTICAL (<65),
+     * HAPPY (65..79), and CHEERING (>=80), and ProgressStore computes XP & Unit Crowns accurately.
+     */
+    @Test
+    fun `character score reactions and progress store xp crown math work deterministically`() {
+        for (character in CoachCharacter.entries) {
+            assertEquals(CharacterMood.SKEPTICAL, character.reactionForScore(52).mood)
+            assertEquals(CharacterMood.HAPPY, character.reactionForScore(72).mood)
+            assertEquals(CharacterMood.CHEERING, character.reactionForScore(88).mood)
+        }
+
+        val salesLessons = LessonCatalog.getLessonsForTrack(CareerTrack.SALES)
+        val firstPass = ProgressStore.computeCompletionUpdate(
+            existingCompletedIds = emptySet(),
+            existingTotalXp = 0,
+            lesson = salesLessons[0],
+        )
+        assertEquals(15, firstPass.xpEarnedThisRep)
+        assertEquals(15, firstPass.totalXp)
+        assertFalse(firstPass.unlockedCrownNow)
+
+        // Repeat completion awards +5 practice XP without duplicating IDs
+        val repeatPass = ProgressStore.computeCompletionUpdate(
+            existingCompletedIds = firstPass.completedLessonIds,
+            existingTotalXp = firstPass.totalXp,
+            lesson = salesLessons[0],
+        )
+        assertEquals(5, repeatPass.xpEarnedThisRep)
+        assertEquals(20, repeatPass.totalXp)
+        assertEquals(1, repeatPass.completedLessonIds.size)
+
+        // Completing Lesson 4 Boss Roleplay unlocks Unit Crown (+50 XP)
+        val bossPass = ProgressStore.computeCompletionUpdate(
+            existingCompletedIds = repeatPass.completedLessonIds,
+            existingTotalXp = repeatPass.totalXp,
+            lesson = salesLessons[3],
+        )
+        assertEquals(50, bossPass.xpEarnedThisRep)
+        assertEquals(70, bossPass.totalXp)
+        assertTrue(bossPass.unlockedCrownNow)
+        assertTrue(ProgressStore.isUnitCrownUnlocked(CareerTrack.SALES, bossPass.completedLessonIds))
+        assertEquals(2, ProgressStore.completedCountForTrack(CareerTrack.SALES, bossPass.completedLessonIds))
+    }
 
     /**
      * Verifies all 6 Indian workplace prompts in PromptCatalog bundle realistic scenarios,
@@ -213,7 +318,6 @@ class SpeechTelemetryAnalyzerTest {
     fun `streak store increments once per calendar day and resets after missed days`() {
         val today = LocalDate.of(2026, 11, 27)
 
-        // First ever completion -> streak 1
         val first = StreakStore.computeNextStreak(
             currentStreak = 0,
             lastCompletedDateIso = null,
@@ -223,7 +327,6 @@ class SpeechTelemetryAnalyzerTest {
         assertEquals("2026-11-27", first.lastCompletedDate)
         assertTrue(first.incrementedToday)
 
-        // Second completion on same day -> stays 1, incrementedToday = false
         val sameDay = StreakStore.computeNextStreak(
             currentStreak = 4,
             lastCompletedDateIso = "2026-11-27",
@@ -232,7 +335,6 @@ class SpeechTelemetryAnalyzerTest {
         assertEquals(4, sameDay.streakDays)
         assertFalse(sameDay.incrementedToday)
 
-        // Consecutive calendar day -> increments to 5
         val consecutive = StreakStore.computeNextStreak(
             currentStreak = 4,
             lastCompletedDateIso = "2026-11-26",
@@ -241,7 +343,6 @@ class SpeechTelemetryAnalyzerTest {
         assertEquals(5, consecutive.streakDays)
         assertTrue(consecutive.incrementedToday)
 
-        // Missed > 1 day -> resets cleanly to 1
         val missed = StreakStore.computeNextStreak(
             currentStreak = 9,
             lastCompletedDateIso = "2026-11-24",

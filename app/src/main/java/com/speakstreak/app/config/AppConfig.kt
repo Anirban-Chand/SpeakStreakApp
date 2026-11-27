@@ -3,23 +3,24 @@
  *
  * Detailed Overview:
  * AppConfig serves as the single source of truth for every tunable parameter across SpeakStreak's
- * zero-burn architecture. Centralizing Gemini 4 model names, thinking configuration, grounded
- * system instructions, coroutine timeouts, API 33+ on-device Indian English ("en-IN") STT settings,
- * per-track domain biasing dictionaries, RMS voice-activity thresholds, telemetry bounds,
- * filler-word dictionaries, SharedPreferences streak keys, and drill timings eliminates scattered
- * magic constants across the codebase.
- *
- * Primary Use Cases:
- * 1. Gemini 4 Model & Thinking Control: Configures DEFAULT_COACH_MODEL ("gemini-4-hydrogen"),
+ * zero-burn Duolingo-style architecture. Centralizes:
+ * 1. Gemini 4 Model & Thinking Control: DEFAULT_COACH_MODEL ("gemini-4-hydrogen"),
  *    STRETCH_INSIGHTS_MODEL ("gemini-4-neon"), DEFAULT_THINKING_LEVEL (ThinkingLevel.LOW),
  *    COACH_SYSTEM_INSTRUCTION, and COACHING_TIMEOUT_MS (60s) with temperature/topP/topK omitted.
- * 2. API 33+ Indian English On-Device STT: Configures STT_DEFAULT_LOCALE ("en-IN"),
- *    STT_SEGMENT_MIN_LENGTH_MS (60,000ms), STT_MAX_RESULTS (3), STT_RESTART_DELAY_MS (250ms),
- *    STT_ENABLE_SEGMENTED_SESSION (true), and DOMAIN_BIASING_STRINGS per CareerTrack.
- * 3. On-Device Telemetry & Pause Calibration: Defines TARGET_WPM_MIN (125), TARGET_WPM_MAX (155),
- *    RUSHING_WPM_THRESHOLD (170), RMS_SPEECH_ACTIVE_THRESHOLD_DB, STEADY_PAUSE_MAX_MS, and FILLER_WORDS.
- * 4. Calendar-Day Streak Persistence: Centralizes SharedPreferences file name and key constants
- *    used by StreakStore.
+ * 2. API 33+ Indian English On-Device STT: STT_DEFAULT_LOCALE ("en-IN"), STT_SEGMENT_MIN_LENGTH_MS
+ *    (60,000ms), STT_MAX_RESULTS (3), STT_RESTART_DELAY_MS (250ms), STT_ENABLE_SEGMENTED_SESSION,
+ *    and DOMAIN_BIASING_STRINGS per CareerTrack.
+ * 3. Duolingo Light & Dark Theme Tokens: Official Dark (#131F24 / #1B2B32 / #2B3E47) and Light
+ *    (#FFFFFF / #F7F7F7 / #E5E5E5) surface tokens plus Feather Green (#58CC02), Sky Blue (#1CB0F6),
+ *    Streak Orange (#FF9600), Coral Red (#FF4B4B), Crown Gold (#FFC800), Mastery Purple (#CE82FF),
+ *    and 4dp 3D button lip geometry.
+ * 4. 4-Lesson Path XP, Character TTS, & Persistence Keys: XP rewards (+15/+20/+35/+50), en-IN
+ *    TextToSpeech voice settings, and SharedPreferences keys for StreakStore & ProgressStore.
+ *
+ * Primary Use Cases:
+ * 1. Theme & Component Styling: Supplies exact Duolingo Light/Dark ARGB longs to Color.kt and DuoControls.
+ * 2. Gamified Lesson Progression: Defines lesson counts, XP values, and score reaction thresholds.
+ * 3. Zero-Burn Speech & AI Pipeline: Governs SpeechCaptureManager, TelemetryEngine, and GeminiCoachClient.
  */
 package com.speakstreak.app.config
 
@@ -27,12 +28,16 @@ import com.google.firebase.ai.type.ThinkingLevel
 import com.speakstreak.app.model.CareerTrack
 
 /**
- * Centralized immutable configuration constants for SpeakStreak models, API 33+ STT, telemetry, and persistence.
+ * Centralized immutable configuration constants for SpeakStreak models, STT, Duolingo UI, XP, and persistence.
  */
 object AppConfig {
 
     /** Unified Android Logcat tag used for all SpeakStreak INFO and ERROR logs. */
     const val LOG_TAG: String = "SpeakStreak"
+
+    // -------------------------------------------------------------------------
+    // Gemini 4 & Coaching Configuration
+    // -------------------------------------------------------------------------
 
     /** Default Gemini 4 model for fast, structured 60-second workplace speaking coaching. */
     const val DEFAULT_COACH_MODEL: String = "gemini-4-hydrogen"
@@ -48,6 +53,10 @@ object AppConfig {
 
     /** End-to-end coroutine timeout window (milliseconds) for Gemini 4 inference calls. */
     const val COACHING_TIMEOUT_MS: Long = 60_000L
+
+    // -------------------------------------------------------------------------
+    // Android API 33+ Indian English On-Device STT Configuration
+    // -------------------------------------------------------------------------
 
     /** Primary Indian English BCP-47 locale tag for on-device STT recognition and model download. */
     const val STT_DEFAULT_LOCALE: String = "en-IN"
@@ -69,6 +78,23 @@ object AppConfig {
 
     /** Fallback SpeechRecognizer possibly-complete silence timeout (milliseconds). */
     const val SPEECH_POSSIBLY_COMPLETE_SILENCE_MS: Long = 1_800L
+
+    // -------------------------------------------------------------------------
+    // Character Voice (en-IN TextToSpeech) Configuration
+    // -------------------------------------------------------------------------
+
+    /** ISO language code for CharacterVoicePlayer on-device TextToSpeech. */
+    const val TTS_LANGUAGE: String = "en"
+
+    /** ISO country code for CharacterVoicePlayer Indian English voice synthesis. */
+    const val TTS_COUNTRY: String = "IN"
+
+    /** Utterance ID prefix used for SpeakStreak character voice playback callbacks. */
+    const val TTS_UTTERANCE_PREFIX: String = "speakstreak_char_line_"
+
+    // -------------------------------------------------------------------------
+    // On-Device Speech Telemetry Thresholds
+    // -------------------------------------------------------------------------
 
     /** RMS dB threshold in SpeechRecognizer.onRmsChanged above which active voice is detected. */
     const val RMS_SPEECH_ACTIVE_THRESHOLD_DB: Float = 2.5f
@@ -94,7 +120,7 @@ object AppConfig {
     /** Assumed speaking pace (WPM) used only when estimating duration for untimed manual text entry. */
     const val MANUAL_TYPING_REFERENCE_WPM: Double = 140.0
 
-    /** Minimum spoken or typed word count required to enable the "Get Gemini Coaching" CTA. */
+    /** Minimum spoken or typed word count required to enable the "Get Coaching" CTA. */
     const val MIN_WORDS_FOR_COACHING: Int = 3
 
     /** Lower bound of ideal executive speaking cadence in words per minute (WPM). */
@@ -112,6 +138,117 @@ object AppConfig {
     /** Maximum inter-utterance pause (seconds) still classified as steady executive pacing. */
     const val STEADY_PAUSE_MAX_SECONDS: Double = 2.5
 
+    // -------------------------------------------------------------------------
+    // Duolingo Gamified Lesson Progression & Score Tiers
+    // -------------------------------------------------------------------------
+
+    /** Total lessons in each domain's winding vertical path. */
+    const val LESSONS_PER_DOMAIN: Int = 4
+
+    /** XP awarded upon completing Lesson 1 (Sharp Opener multiple choice). */
+    const val XP_LESSON_1_SHARP_OPENER: Int = 15
+
+    /** XP awarded upon completing Lesson 2 (Cut the Fluff word-chip cleanup). */
+    const val XP_LESSON_2_CUT_THE_FLUFF: Int = 20
+
+    /** XP awarded upon completing Lesson 3 (Character Voice Drill 60s STT + Gemini 4). */
+    const val XP_LESSON_3_VOICE_DRILL: Int = 35
+
+    /** XP awarded upon completing Lesson 4 (Boss Roleplay 60s high-stakes escalation + Unit Crown). */
+    const val XP_LESSON_4_BOSS_ROLEPLAY: Int = 50
+
+    /** Clarity score threshold below which characters respond with a skeptical nudge. */
+    const val CLARITY_TIER_ENCOURAGING_MIN: Int = 65
+
+    /** Clarity score threshold at or above which characters celebrate with cheering praise. */
+    const val CLARITY_TIER_CHEERING_MIN: Int = 80
+
+    // -------------------------------------------------------------------------
+    // Authentic Duolingo Light & Dark Palette Constants (ARGB Hex)
+    // -------------------------------------------------------------------------
+
+    /** Duolingo Dark mode canvas background (#131F24). */
+    const val DUO_DARK_CANVAS_HEX: Long = 0xFF131F24
+
+    /** Duolingo Dark mode card surface (#1B2B32). */
+    const val DUO_DARK_CARD_HEX: Long = 0xFF1B2B32
+
+    /** Duolingo Dark mode elevated surface (#223640). */
+    const val DUO_DARK_ELEVATED_HEX: Long = 0xFF223640
+
+    /** Duolingo Dark mode structural border & 3D neutral lip (#2B3E47). */
+    const val DUO_DARK_BORDER_HEX: Long = 0xFF2B3E47
+
+    /** Duolingo Dark mode primary foreground text (#FFFFFF). */
+    const val DUO_DARK_TEXT_HEX: Long = 0xFFFFFFFF
+
+    /** Duolingo Dark mode muted secondary text (#8CA0AB). */
+    const val DUO_DARK_MUTED_HEX: Long = 0xFF8CA0AB
+
+    /** Duolingo Light mode canvas background (#FFFFFF). */
+    const val DUO_LIGHT_CANVAS_HEX: Long = 0xFFFFFFFF
+
+    /** Duolingo Light mode card surface (#F7F7F7). */
+    const val DUO_LIGHT_CARD_HEX: Long = 0xFFF7F7F7
+
+    /** Duolingo Light mode elevated surface (#EFEFEF). */
+    const val DUO_LIGHT_ELEVATED_HEX: Long = 0xFFEFEFEF
+
+    /** Duolingo Light mode structural border & 3D neutral lip (#E5E5E5). */
+    const val DUO_LIGHT_BORDER_HEX: Long = 0xFFE5E5E5
+
+    /** Duolingo Light mode primary foreground text (#3C3C3C). */
+    const val DUO_LIGHT_TEXT_HEX: Long = 0xFF3C3C3C
+
+    /** Duolingo Light mode muted secondary text (#777777). */
+    const val DUO_LIGHT_MUTED_HEX: Long = 0xFF777777
+
+    /** Signature Duolingo Feather Green primary accent (#58CC02). */
+    const val DUO_FEATHER_GREEN_HEX: Long = 0xFF58CC02
+
+    /** Feather Green 3D bottom lip in Dark mode (#46A302). */
+    const val DUO_GREEN_LIP_DARK_HEX: Long = 0xFF46A302
+
+    /** Feather Green 3D bottom lip in Light mode (#58A700). */
+    const val DUO_GREEN_LIP_LIGHT_HEX: Long = 0xFF58A700
+
+    /** Signature Duolingo Sky Blue accent (#1CB0F6). */
+    const val DUO_SKY_BLUE_HEX: Long = 0xFF1CB0F6
+
+    /** Sky Blue 3D bottom lip (#1899D6). */
+    const val DUO_SKY_BLUE_LIP_HEX: Long = 0xFF1899D6
+
+    /** Signature Duolingo Streak Orange accent (#FF9600). */
+    const val DUO_STREAK_ORANGE_HEX: Long = 0xFFFF9600
+
+    /** Streak Orange 3D bottom lip (#D67E00). */
+    const val DUO_STREAK_ORANGE_LIP_HEX: Long = 0xFFD67E00
+
+    /** Signature Duolingo Coral Red accent (#FF4B4B). */
+    const val DUO_CORAL_RED_HEX: Long = 0xFFFF4B4B
+
+    /** Coral Red 3D bottom lip (#EA2B2B). */
+    const val DUO_CORAL_RED_LIP_HEX: Long = 0xFFEA2B2B
+
+    /** Signature Duolingo Crown Gold accent (#FFC800). */
+    const val DUO_CROWN_GOLD_HEX: Long = 0xFFFFC800
+
+    /** Crown Gold 3D bottom lip (#D9A600). */
+    const val DUO_CROWN_GOLD_LIP_HEX: Long = 0xFFD9A600
+
+    /** Signature Duolingo Mastery Purple accent (#CE82FF). */
+    const val DUO_MASTERY_PURPLE_HEX: Long = 0xFFCE82FF
+
+    /** Mastery Purple 3D bottom lip (#A559D9). */
+    const val DUO_MASTERY_PURPLE_LIP_HEX: Long = 0xFFA559D9
+
+    /** Signature 3D bottom lip thickness (dp) on Duolingo buttons. */
+    const val DUO_BUTTON_LIP_DP: Int = 4
+
+    // -------------------------------------------------------------------------
+    // SharedPreferences Persistence Keys (StreakStore & ProgressStore)
+    // -------------------------------------------------------------------------
+
     /** SharedPreferences file name storing calendar-day streak count and last completed ISO date. */
     const val STREAK_PREFS_NAME: String = "speakstreak_streak_prefs"
 
@@ -120,6 +257,21 @@ object AppConfig {
 
     /** SharedPreferences key storing the last completed ISO-8601 calendar date (YYYY-MM-DD). */
     const val PREF_KEY_LAST_COMPLETED_DATE: String = "last_completed_date"
+
+    /** SharedPreferences file name storing completed lessons, XP, active domain, and theme mode. */
+    const val PROGRESS_PREFS_NAME: String = "speakstreak_duo_progress_prefs"
+
+    /** SharedPreferences key storing the string set of completed lesson IDs. */
+    const val PREF_KEY_COMPLETED_LESSONS: String = "completed_lesson_ids"
+
+    /** SharedPreferences key storing cumulative earned XP. */
+    const val PREF_KEY_TOTAL_XP: String = "total_xp"
+
+    /** SharedPreferences key storing the active CareerTrack enum name. */
+    const val PREF_KEY_ACTIVE_DOMAIN: String = "active_domain"
+
+    /** SharedPreferences key storing the user's Dark/Light theme boolean (default true = Dark). */
+    const val PREF_KEY_IS_DARK_THEME: String = "is_dark_theme"
 
     /**
      * Domain-specific vocabulary hints passed via RecognizerIntent.EXTRA_BIASING_STRINGS on API 33+

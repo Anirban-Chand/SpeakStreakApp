@@ -1,111 +1,119 @@
-# SpeakStreak — Design & Zero-Burn Architecture Document
+# SpeakStreak — Design & Zero-Burn Duolingo Architecture Document
 
 ## 1. Product Vision & Zero-Burn Philosophy
-**SpeakStreak** is an Android (API 33+) executive speaking coach delivering 60-second Indian workplace speaking drills with **zero cloud audio burn**. Every stage of audio capture, Indian English (`en-IN`) speech-to-text, word counting, WPM cadence analysis, exact filler-word & per-word breakdown detection, RMS hesitation pause measurement, and calendar-day streak persistence runs **100% on-device**. Only a compact, text-only transcript plus verified local telemetry is sent to Gemini 4 via **Firebase AI Logic** (`Firebase.ai(backend = GenerativeBackend.googleAI())` + `Firebase.appCheck` attestation, requiring zero client-side API keys and zero hardcoded debug tokens).
+**SpeakStreak** is an Android (`minSdk = 33`) Duolingo-style workplace speaking coach delivering bite-sized skill exercises and 60-second Indian workplace voice drills with **zero cloud audio burn**. Every stage of audio capture, Indian English (`en-IN`) speech-to-text, Indian English (`en-IN`) character Text-to-Speech, word counting, WPM cadence analysis, exact filler-word & per-word breakdown detection, RMS hesitation pause measurement, XP/Crown progression, and calendar-day streak persistence runs **100% on-device**. Only a compact, text-only transcript plus verified local telemetry is sent to Gemini 4 via **Firebase AI Logic** (`Firebase.ai(backend = GenerativeBackend.googleAI())` + `Firebase.appCheck` attestation, requiring zero client-side API keys and zero hardcoded debug tokens).
 
 ### Zero-Burn Cost & Latency Pipeline
-1. **Android API 33+ Segmented On-Device STT (`₹0` cloud audio)**:
-   - `minSdk = 33`, `compileSdk = 36.1`, `targetSdk = 36`.
-   - `SpeechModelHelper` inspects on-device `en-IN` pack availability (`SpeechRecognizer.isOnDeviceRecognitionAvailable`, `checkRecognitionSupport`) across `installedOnDeviceLanguages`, `pendingOnDeviceLanguages`, and `supportedOnDeviceLanguages`, triggering `triggerModelDownload` with API 34+ `ModelDownloadListener` progress reporting (or API 33 1-arg fallback) and exposing non-blocking `SpeechModelState` (`Ready`, `Downloading(progress)`, `Installed`, `FallbackOnlineOnly`, `Error`) to the UI.
-   - `SpeechCaptureManager` runs strictly on the Main thread (`Looper.getMainLooper()`), preferring `SpeechRecognizer.createOnDeviceSpeechRecognizer(context)` with automatic fallback to `SpeechRecognizer.createSpeechRecognizer(context)`.
-   - Configures `RecognizerIntent` with `EXTRA_LANGUAGE` / `EXTRA_LANGUAGE_PREFERENCE` = `"en-IN"`, `EXTRA_ENABLE_FORMATTING` = `FORMATTING_OPTIMIZE_QUALITY`, `EXTRA_HIDE_PARTIAL_TRAILING_PUNCTUATION = true`, `EXTRA_MAX_RESULTS = 3`, per-track `EXTRA_BIASING_STRINGS` (`AppConfig.DOMAIN_BIASING_STRINGS`), and `EXTRA_SEGMENTED_SESSION` paired with `EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS = 60_000` so the microphone remains open continuously across mid-speech pauses.
-   - Implements dual `RecognitionListener` callbacks (`onSegmentResults` + `onEndOfSegmentedSession` AND standard `onResults`), stitching finalized utterances into a committed `StringBuilder`, picking the highest-scoring candidate via `SpeechRecognizer.CONFIDENCE_SCORES`, restarting cleanly on `onResults`/`ERROR_NO_MATCH`/`ERROR_SPEECH_TIMEOUT` only while the 60s drill is active, preserving `RmsPauseTracker` pause measurement, and strictly stripping/never logging `onBufferReceived` audio bytes.
-2. **Deterministic On-Device Telemetry (`0` AI tokens)**: `TelemetryEngine` computes word count, WPM (`125–155` target, `>= 170` rushing), whole-word/whole-phrase filler spans + per-word counts (`fillerCountsByWord` for `["um", "uh", "basically", "actually", "like", "you know"]`), and longest pause in milliseconds (`<= 2500ms` / `2.5s` steady) before any network call.
-3. **No-Mic Sample Speech & Editable Transcript Loop**: `PromptCatalog` bundles 6 realistic Indian workplace scenarios (Sales, HR, Finance, Healthcare, Ops, Tech), each carrying a slightly messy filler-rich `sampleTranscript`, `sampleDurationSeconds`, and `sampleLongestPauseMs`. `DrillRecorderScreen` exposes a prominent `"Try Sample Speech"` toggle alongside an editable transcript field so the full `Telemetry -> Gemini 4 -> Coaching Result` loop works end-to-end without a live microphone.
-4. **Strict Gemini 4 Structured Call (`Firebase.ai(backend = GenerativeBackend.googleAI())`)**:
-   - Lazily initializes `GenerativeModel` with `AppConfig.DEFAULT_COACH_MODEL` (`gemini-4-hydrogen`, switchable in one constant to `STRETCH_INSIGHTS_MODEL = gemini-4-neon`).
-   - Sets `thinkingConfig` strictly to `AppConfig.DEFAULT_THINKING_LEVEL` (`ThinkingLevel.LOW`; never `MINIMAL` or `thinkingBudget`).
-   - Completely omits `temperature`, `topP`, and `topK`.
-   - Attaches `AppConfig.COACH_SYSTEM_INSTRUCTION` directly as `systemInstruction` without explicit context caching.
-   - Enforces `responseMimeType = "application/json"` and `CoachingSchemaFactory.createCoachingSchema()` matching `{ clarity_score, framework_used ("PREP"|"STAR"), one_line_verdict, top_fix, rewritten_answer, framework_breakdown: [{ step, text }] }`.
-   - Parses directly via `org.json.JSONObject` in `CoachingResultParser` (clamping `clarity_score` to `0–100`) and logs the complete request and response via `SpeakStreakLogger.logGenAiCall(...)`.
-5. **Local Calendar-Day Streak Persistence (`₹0` cloud DB)**: `StreakStore` persists `streak_count` and `last_completed_date` (ISO `YYYY-MM-DD` via `LocalDate.now()`) in `SharedPreferences` using `AppConfig` keys—incrementing at most once per calendar day and resetting to `1` if more than 1 calendar day was missed.
+1. **Gamified 4-Lesson Path per Domain (`₹0` cloud burn for Lessons 1 & 2)**:
+   - **Lesson 1 — Sharp Opener (`+15 XP`)**: Interactive 3-option multiple choice contrasting hedging/apologies against crisp `PREP`/`STAR` executive headlines, paired with Duolingo's animated slide-up Feather Green (`"Nice!"`) or Coral Red (`"Almost!"`) check banner.
+   - **Lesson 2 — Cut the Fluff (`+20 XP`)**: Interactive word-chip strikeout exercise where learners tap filler tokens (`um`, `uh`, `basically`, `actually`, `like`, `you know`) to reveal a pure executive one-liner.
+   - **Lesson 3 — Character Voice Drill (`+35 XP`)**: 60s On-Device Indian English STT + Gemini 4 coaching rep with full `"Try Sample Speech"` fallback.
+   - **Lesson 4 — Boss Roleplay (`+50 XP` + Unit Crown)**: High-stakes stakeholder escalation using the live 60s STT + Gemini 4 pipeline, unlocking the domain's **Unit Crown**.
+2. **Expressive Workplace Characters & On-Device `en-IN` Voice (`₹0` cloud TTS)**:
+   - Four custom Jetpack Compose `Canvas` vector personas (`Vikram`, `Meera`, `Kabir`, `Dr. Ananya`) rendered across 4 expressive moods (`NEUTRAL`, `SKEPTICAL`, `HAPPY`, `CHEERING`).
+   - `CharacterVoicePlayer` wraps Android `TextToSpeech` configured for `Locale("en", "IN")`, automatically halted via `stop()` before `SpeechCaptureManager.startCapture(...)` so microphone recording never captures TTS audio, and released via `shutdown()` inside `ViewModel.onCleared()`.
+   - Dynamic Clarity Score reactions on `CoachingResultScreen`: `<65` `SKEPTICAL` constructive nudge, `65–79` `HAPPY` encouraging push, `80+` `CHEERING` celebration.
+3. **Android API 33+ Segmented On-Device STT (`₹0` cloud audio)**:
+   - `SpeechModelHelper` inspects on-device `en-IN` language packs (`SpeechRecognizer.isOnDeviceRecognitionAvailable`, `checkRecognitionSupport`) and triggers non-blocking `triggerModelDownload` with API 34+ `ModelDownloadListener` progress or API 33 fallback.
+   - `SpeechCaptureManager` runs strictly on the Main thread (`Looper.getMainLooper()`), configuring `en-IN`, `FORMATTING_OPTIMIZE_QUALITY`, per-track `EXTRA_BIASING_STRINGS`, `EXTRA_SEGMENTED_SESSION` (`60,000ms`), `CONFIDENCE_SCORES` selection, and `RmsPauseTracker`.
+4. **Deterministic On-Device Telemetry (`0` AI tokens)**:
+   - `TelemetryEngine` computes word count, WPM (`125–155` target, `>= 170` rushing), whole-word/whole-phrase filler spans + `fillerCountsByWord`, and longest pause in milliseconds (`<= 2500ms` steady) before any network call.
+5. **Strict Gemini 4 Structured Call (`Firebase.ai(backend = GenerativeBackend.googleAI())`)**:
+   - Uses `AppConfig.DEFAULT_COACH_MODEL` (`gemini-4-hydrogen`, switchable in one constant to `gemini-4-neon`), `ThinkingLevel.LOW` (never `MINIMAL` or `thinkingBudget`), omits `temperature`/`topP`/`topK`, attaches `AppConfig.COACH_SYSTEM_INSTRUCTION`, enforces `application/json` + `CoachingSchemaFactory`, parses via `org.json.JSONObject` in `CoachingResultParser`, and logs via `SpeakStreakLogger.logGenAiCall(...)`.
+6. **Local Persistence (`SharedPreferences`)**:
+   - `StreakStore`: Calendar-day streak count + `lastCompletedDate` (`YYYY-MM-DD`).
+   - `ProgressStore`: Completed lesson IDs across all 24 lessons, cumulative XP, active `CareerTrack`, and reactive Dark/Light theme boolean.
 
 ---
 
-## 2. Stitch Visual Design Tokens
+## 2. Authentic Duolingo Light & Dark Design System
 
-### Color Palette (`com.speakstreak.app.ui.theme.Color.kt`)
-| Token | Hex | Role |
-| --- | --- | --- |
-| `Neutral` (Background) | `#0C0524` | Deep midnight violet full-bleed canvas |
-| `Surface` | `#1C113B` | Primary Bento cards & top-bar pills |
-| `SurfaceElevated` | `#26184F` | Selected tiles, nested transcript/rewrite boxes, telemetry tiles |
-| `BorderSubtle` | `#342466` | 1dp subtle structural card & pill borders |
-| `Primary` / `OnPrimary` | `#A683FB` / `#0C0524` | Primary CTA pills, Clarity Score ring, active icons |
-| `Secondary` / `OnSecondary` | `#FF8AAF` / `#0C0524` | Streak flame, recording Mic FAB, Top Fix bar, filler highlights & chips |
-| `Tertiary` / `OnTertiary` | `#6366F1` / `#070707` | Selected track 2dp border & dot, PREP/STAR badges |
-| `OnSurface` / `OnSurfaceMuted` | `#F8F7FC` / `#B8B0D0` | Primary high-contrast copy and muted metadata |
-| `Success` | `#34D399` | Target WPM (`125–155`), steady pause, rewritten label, en-IN pack installed |
-| `Warning` | `#FBBF24` | Filler count cue, slow/slightly fast pace, long pause, online STT fallback |
-| `Error` | `#FB7185` | Rushing WPM (`>= 170`), permission denied, real AI error cards |
+### Dual Surface & Brand Palette (`AppConfig.kt`, `Color.kt`, `SpeakStreakTheme.kt`)
+| Token | Dark Mode Hex | Light Mode Hex | Role |
+| --- | --- | --- | --- |
+| `Canvas` (Background) | `#131F24` | `#FFFFFF` | Full-bleed screen background |
+| `CardFace` (Surface) | `#1B2B32` | `#F7F7F7` | 3D cards, speech bubbles, switcher pills |
+| `SurfaceElevated` | `#223640` | `#EFEFEF` | Nested transcript/preview tiles & idle path nodes |
+| `CardLip` (Border) | `#2B3E47` | `#E5E5E5` | `2dp` perimeter borders & neutral 3D lips |
+| `Primary Text` | `#FFFFFF` | `#3C3C3C` | High-contrast rounded Nunito headlines & copy |
+| `Muted Text` | `#8CA0AB` | `#777777` | Secondary captions & subtitles |
+| `Feather Green` / Lip | `#58CC02` / `#46A302` | `#58CC02` / `#58A700` | Primary 3D CTAs, active path nodes, `"Nice!"` banner |
+| `Sky Blue` / Lip | `#1CB0F6` / `#1899D6` | `#1CB0F6` / `#1899D6` | Selected options, TTS speaker icon, `PREP`/`STAR` pills |
+| `Streak Orange` / Lip | `#FF9600` / `#D67E00` | `#FF9600` / `#D67E00` | Daily streak flame, Top Fix callout, Vikram blazer |
+| `Coral Red` / Lip | `#FF4B4B` / `#EA2B2B` | `#FF4B4B` / `#EA2B2B` | `"Almost!"` banner, filler highlights, active stop mic |
+| `Crown Gold` / Lip | `#FFC800` / `#D9A600` | `#FFC800` / `#D9A600` | Completed path nodes, XP bolt, Unit Crown celebration |
+| `Mastery Purple` / Lip | `#CE82FF` / `#A559D9` | `#CE82FF` / `#A559D9` | Boss Roleplay nodes & Meera persona accents |
 
-### Typography (`com.speakstreak.app.ui.theme.Type.kt`)
-Bundled locally in `app/src/main/res/font/` via `font-util` (`plus_jakarta_sans.ttf` + `inter.ttf`):
-- **Headline Display (`displaySmall`)**: Plus Jakarta Sans Bold, `32sp` / `37sp` line-height / `-0.64sp` tracking (`tnum` tabular numerals on 60s countdown).
-- **Headline Large (`headlineMedium`)**: Plus Jakarta Sans Bold, `24sp` / `30sp` (`SpeakStreak` title, Clarity Score, Telemetry values).
-- **Headline Medium (`titleMedium`)**: Plus Jakarta Sans SemiBold, `18sp` / `23sp` (card & section headers, track names).
-- **Body Large / Medium / Small**: Inter Regular `16sp`, `14sp`, `12sp`.
-- **Label Large / Medium / Small**: Inter SemiBold `14sp`, `12sp`, `11sp` (CTAs, badges, metric captions).
-
-### Shape & Spacing Scale
-- Corner radii (`SpeakStreakShapes`): `8dp` (`sm`), `12dp` (`md`), `16dp` (`lg`), `24dp` (`xl`), `CircleShape` (`full`).
-- Spacing grid: `4dp` (`xs`), `8dp` (`sm`), `12dp` (`md`), `16dp` (`base`), `20dp` (`lg`), `24dp` (`xl`), `32dp` (`xxl`).
-- Adaptive responsiveness: `enableEdgeToEdge()`, `WindowInsets.safeDrawing`, centered `widthIn(max = 600.dp)`, and `>= 48dp` touch targets.
+### Tactile 3D Geometry & Typography
+- **Typography (`Type.kt`)**: Bundled `Nunito` Google Font (`app/src/main/res/font/nunito.ttf`) using `FontWeight.ExtraBold` and `FontWeight.Bold` for energetic Duolingo legibility, plus `tnum` tabular numerals on timers and telemetry tiles.
+- **3D Pressable Controls (`DuoControls.kt`)**: `Duo3DButton` renders a `4dp` darker bottom lip (`AppConfig.DUO_BUTTON_LIP_DP`) that smoothly compresses downward on touch press; `DuoLessonNode` renders a `76dp` circular node with a `6dp` bottom lip and bouncing `"START"` callout pill.
+- **Zero-Recreate Reactive Theme Toggle**: Driven strictly via `SpeakStreakViewModel.uiState.isDarkTheme` -> `SpeakStreakTheme(isDarkTheme)` + `WindowInsetsController`, never calling `Activity.recreate()` or `AppCompatDelegate.setDefaultNightMode`.
 
 ---
 
-## 3. Final Modular MVVM File Tree (`com.speakstreak.app` + `com.example.MainActivity`)
+## 3. Modular MVVM File Tree (`com.speakstreak.app` + `com.example.MainActivity`)
 
 ```text
 app/src/main/java/
 ├── com/example/
-│   └── MainActivity.kt                         # Launcher Activity: configureAppCheck(this, intent) -> SpeakStreakTheme -> SpeakStreakNavHost
+│   └── MainActivity.kt                         # configureAppCheck(this, intent) first -> reactive SpeakStreakTheme -> SpeakStreakNavHost
 └── com/speakstreak/app/
     ├── config/
-    │   └── AppConfig.kt                        # Models, ThinkingLevel.LOW, COACH_SYSTEM_INSTRUCTION, API 33+ en-IN STT, DOMAIN_BIASING_STRINGS, telemetry & streak keys
+    │   └── AppConfig.kt                        # Gemini 4, API 33+ STT, Duolingo Light/Dark hexes, XP (+15/+20/+35/+50), TTS & store keys
     ├── logging/
-    │   └── SpeakStreakLogger.kt                # Log.i("SpeakStreak", ...) logFunctionCall & logGenAiCall with inline-data stripping & secret redaction
+    │   └── SpeakStreakLogger.kt                # Log.i("SpeakStreak", ...) logFunctionCall & logGenAiCall with sanitization
     ├── firebase/
-    │   └── AppCheckInitializer.kt              # Firebase.initialize(context) + Firebase.appCheck.installAppCheckProviderFactory(DebugAppCheckProviderFactory / Recaptcha) + eager debug preflight (firebase-bom:35.2.0)
+    │   └── AppCheckInitializer.kt              # Idempotent Firebase.initialize + DebugAppCheckProviderFactory / Recaptcha + eager debug preflight
     ├── model/
-    │   ├── CareerTrack.kt                      # 6 Indian workplace tracks + SpeakingFramework (PREP/STAR)
-    │   ├── DrillPrompt.kt                      # Scenario + framework + sampleTranscript/sampleDurationSeconds/sampleLongestPauseMs
+    │   ├── CareerTrack.kt                      # 6 workplace domains (Sales, HR, Finance, Healthcare, Ops, Tech) + PREP/STAR
+    │   ├── CoachCharacter.kt                   # Vikram, Meera, Kabir, Dr. Ananya + CharacterMood + reactionForScore(...)
+    │   ├── Lesson.kt                           # LessonType (SHARP_OPENER, CUT_THE_FLUFF, VOICE_DRILL, BOSS_ROLEPLAY), WordChipItem, DomainUnitMeta
+    │   ├── DrillPrompt.kt                      # Scenario + framework + messy sampleTranscript/sampleDurationSeconds/sampleLongestPauseMs
     │   ├── SpeechTelemetry.kt                  # WPM, PaceStatus, fillerCount, fillerCountsByWord, FillerOccurrence spans, longestPauseMs
     │   └── CoachingResult.kt                   # Clarity score (0-100), verdict, topFix, rewrittenTranscript, frameworkSteps
     ├── data/
-    │   ├── PromptCatalog.kt                    # 6 curated Indian workplace drills (Mumbai Sales, Pune HR, Bengaluru Finance, Chennai Healthcare, Bhiwandi Ops, Hyderabad Tech)
-    │   └── StreakStore.kt                      # SharedPreferences calendar-day streak (LocalDate ISO YYYY-MM-DD, once/day increment, reset to 1 on >1-day gap)
+    │   ├── PromptCatalog.kt                    # 6 core Indian workplace DrillPrompts
+    │   ├── LessonCatalog.kt                    # 24 gamified path lessons (4 per domain) + 6 Boss Roleplay escalation DrillPrompts
+    │   ├── StreakStore.kt                      # SharedPreferences calendar-day streak (ISO YYYY-MM-DD)
+    │   └── ProgressStore.kt                    # SharedPreferences completedLessonIds, totalXp, activeDomain, and isDarkTheme
     ├── speech/
-    │   ├── SpeechCaptureState.kt               # Finite SpeechCaptureState enum & SpeechCaptureListener callback contract
-    │   ├── SpeechModelHelper.kt                # API 33+ en-IN on-device recognition support inspection + API 34+ ModelDownloadListener / API 33 fallback download
-    │   └── SpeechCaptureManager.kt             # Main-thread API 33+ segmented on-device SpeechRecognizer, domain biasing, CONFIDENCE_SCORES, RmsPauseTracker
+    │   ├── SpeechCaptureState.kt               # Finite SpeechCaptureState enum & SpeechCaptureListener
+    │   ├── SpeechModelHelper.kt                # API 33+ en-IN on-device recognition support & download helper
+    │   ├── SpeechCaptureManager.kt             # Main-thread API 33+ segmented SpeechRecognizer, domain biasing, RmsPauseTracker
+    │   └── CharacterVoicePlayer.kt             # Shared en-IN Android TextToSpeech wrapper (mic-safe stop + onCleared shutdown)
     ├── telemetry/
-    │   └── TelemetryEngine.kt                  # Pure on-device word count, WPM/rushing classification, whole-word/phrase filler breakdown, pause evaluation
+    │   └── TelemetryEngine.kt                  # Pure on-device WPM, filler-word breakdown, and pause classification
     ├── ai/
-    │   ├── CoachingSchemaFactory.kt            # Gemini 4 Schema.obj(...) + GenerationConfig (ThinkingLevel.LOW, application/json, NO temperature/topP/topK)
+    │   ├── CoachingSchemaFactory.kt            # Gemini 4 Schema.obj(...) + GenerationConfig (ThinkingLevel.LOW, no temperature/topP/topK)
     │   ├── CoachingResultParser.kt             # Direct org.json.JSONObject parser clamping clarity_score to 0-100
-    │   └── GeminiCoachClient.kt                # Lazy Firebase.ai(backend = GenerativeBackend.googleAI()) client exposing coach(...) with full logGenAiCall auditing
+    │   └── GeminiCoachClient.kt                # Firebase.ai(backend = GenerativeBackend.googleAI()) coaching client
     └── ui/
         ├── theme/
-        │   ├── Color.kt                        # Dark Bento hex tokens (#0C0524, #1C113B, #26184F, #A683FB, #FF8AAF, #6366F1)
-        │   ├── Type.kt                         # Bundled Plus Jakarta Sans + Inter Typography
-        │   └── Theme.kt                        # Material 3 SpeakStreakTheme + ExtendedColors + SpeakStreakShapes
+        │   ├── Color.kt                        # Duolingo Dark (#131F24) & Light (#FFFFFF) + brand & 3D lip colors
+        │   ├── Type.kt                         # Bundled Nunito ExtraBold/Bold/SemiBold/Normal Typography
+        │   └── SpeakStreakTheme.kt             # Reactive Material 3 Light/Dark ColorScheme + SpeakStreakExtendedColors
+        ├── components/
+        │   ├── DuoControls.kt                  # Duo3DButton (4dp lip), Duo3DCard, and DuoLessonNode (bouncing START pill)
+        │   ├── CharacterAvatar.kt              # Compose Canvas vector portraits for Vikram, Meera, Kabir, Dr. Ananya (4 moods)
+        │   ├── CharacterDialogueBubble.kt      # Comic speech bubble + en-IN speaker IconButton
+        │   └── DomainTopBar.kt                 # Left Domain Switcher pill + ModalBottomSheet; Right Streak, XP & ☀️/🌙 toggle
         ├── state/
-        │   └── SpeakStreakUiState.kt           # Single immutable SpeakStreakUiState + sealed CoachingUiState (Idle, Loading, Success, Error)
+        │   └── SpeakStreakUiState.kt           # Single immutable SpeakStreakUiState + sealed CoachingUiState
         ├── viewmodel/
-        │   └── SpeakStreakViewModel.kt         # Single StateFlow<SpeakStreakUiState>, blank-transcript guard, Telemetry -> coach() -> StreakStore, onCleared cleanup
+        │   └── SpeakStreakViewModel.kt         # Central MVVM orchestrator for theme, 4-lesson path, TTS, STT, telemetry & Gemini 4
         └── screens/
-            ├── CommonComponents.kt             # CircularBackButton, StreakBadgePill, FrameworkBadgePill
-            ├── TrackSelectionScreen.kt         # Brand header, streak pill, 6-track Bento grid, scenario preview, Start 60s Drill CTA
-            ├── DrillRecorderScreen.kt          # Scenario card, tabular 60s Canvas ring, en-IN model status chip, editable transcript, Try Sample Speech toggle, pulsing Mic FAB
-            ├── CoachingResultScreen.kt         # Loading/Retry-Error/Success states, Clarity Score ring, Top Fix, 3 telemetry badges + filler breakdown, Before/After rewrite, PREP/STAR breakdown
-            └── SpeakStreakNavHost.kt           # Navigation Compose graph wired to single StateFlow<SpeakStreakUiState>
+            ├── CommonComponents.kt             # StreakBadgePill, XpBadgePill, FrameworkBadgePill, CircularBackButton
+            ├── HomePathScreen.kt               # DomainTopBar + colored 3D Unit Header + winding S-curve 4-node path + mascots
+            ├── InteractiveSkillLessonScreen.kt # Lesson 1 (Sharp Opener) & Lesson 2 (Cut the Fluff) + slide-up check banners
+            ├── DrillRecorderScreen.kt          # Lesson 3 & Lesson 4 character prompt, 60s tabular ring, 3D mic, Try Sample Speech
+            ├── CoachingResultScreen.kt         # XP/Crown celebration, dynamic character score reaction, Clarity ring, Before/After & PREP/STAR
+            └── SpeakStreakNavHost.kt           # 4-route Navigation Compose graph
 ```
 
 ---
 
 ## 4. Screen Flow & Feature Summary
-1. **Track Selection (`TrackSelectionScreen`)**: Brand header + calendar-day streak pill -> Daily overview card -> 2-column 6-track Bento grid -> Live Indian workplace scenario preview card -> Sticky `"Start 60s Drill"` CTA.
-2. **Drill Recorder (`DrillRecorderScreen`)**: Scenario card -> 144dp Canvas 60s timer ring (`tnum`) + live capture pill + non-blocking `en-IN` model status chip -> Editable Live Transcript card with real-time word & filler badges -> Prominent `"Try Sample Speech"` toggle -> 80dp pulsing Mic/Stop FAB (`RECORD_AUDIO` runtime permission) + `"Get Gemini Coaching"` CTA (guarded against blank transcripts).
-3. **Coaching Result (`CoachingResultScreen`)**: Crisp Loading state / actionable Retry Error card / Success dashboard -> Clarity Score ring hero card + PREP/STAR pill + `one_line_verdict` -> `#FF8AAF` Top Fix callout -> 3-column local Telemetry Bento row + per-word filler breakdown chips -> Before (filler-highlighted) vs. After rewrite card -> 4-step `PREP`/`STAR` breakdown -> `"Pick Track"` & `"Retry Drill"` footer.
+1. **Winding Home Path (`HomePathScreen`)**: `DomainTopBar` (left active domain pill opening `ModalBottomSheet` across **Sales, HR, Finance, Healthcare, Ops, Tech** with `X/4` progress & Crowns; right Streak `🔥`, XP `⚡`, and instant `☀️`/`🌙` theme toggle) -> Colored 3D Unit Header banner -> Winding S-curve vertical path of 4 circular 3D nodes flanked by standing character mascots and a bouncing `"START"` pill.
+2. **Interactive Skill Lessons (`InteractiveSkillLessonScreen`)**: Lesson 1 (`Sharp Opener`, `+15 XP` multiple choice) and Lesson 2 (`Cut the Fluff`, `+20 XP` tappable filler chips) with `CharacterDialogueBubble` (`en-IN` speaker button) and Duolingo's slide-up Feather Green (`"Nice!"`) / Coral Red (`"Almost!"`) bottom check banner.
+3. **Voice Drill & Boss Roleplay (`DrillRecorderScreen`)**: Lesson 3 (`+35 XP`) and Lesson 4 (`+50 XP` + Unit Crown) featuring character scenario bubble (`en-IN` speaker button), non-blocking `en-IN` STT status chip, 60s tabular timer ring, tactile 3D Mic button (automatically halting TTS before capture), prominent `"Try Sample Speech"` switch, editable transcript with live word/filler counts, and `"GET GEMINI COACHING"` 3D CTA.
+4. **Coaching Result (`CoachingResultScreen`)**: XP & Unit Crown celebration banner -> Dynamic character reaction bubble (`<65` skeptical, `65–79` encouraging, `80+` cheering + `en-IN` voice playback) -> Clarity Score ring + `PREP`/`STAR` pill + `one_line_verdict` -> Top Fix card -> 3 local telemetry tiles + per-word filler chips -> Before (Coral Red filler highlights) vs. After (Feather Green grounded rewrite) -> 4-step `PREP`/`STAR` breakdown -> `"PRACTICE AGAIN"` & `"CONTINUE PATH"` 3D buttons.
