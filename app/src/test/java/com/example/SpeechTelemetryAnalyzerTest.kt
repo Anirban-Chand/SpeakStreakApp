@@ -23,6 +23,8 @@ package com.example
 import com.google.firebase.ai.type.ThinkingLevel
 import com.speakstreak.app.ai.CoachingSchemaFactory
 import com.speakstreak.app.ai.GeminiCoachClient
+import com.speakstreak.app.audio.PcmSoundSynthesizer
+import com.speakstreak.app.audio.SoundEffect
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.data.LessonCatalog
 import com.speakstreak.app.data.ProgressStore
@@ -35,9 +37,11 @@ import com.speakstreak.app.model.CharacterMood
 import com.speakstreak.app.model.CoachCharacter
 import com.speakstreak.app.model.LessonType
 import com.speakstreak.app.model.PaceStatus
+import com.speakstreak.app.speech.CharacterVoicePlayer
 import com.speakstreak.app.speech.RmsPauseTracker
 import com.speakstreak.app.speech.SpeechCaptureManager
 import com.speakstreak.app.speech.SpeechModelHelper
+import com.speakstreak.app.speech.VoiceCandidateDescriptor
 import com.speakstreak.app.telemetry.TelemetryEngine
 import com.speakstreak.app.ui.components.CharacterStageMode
 import com.speakstreak.app.ui.components.stageModeForClarityScore
@@ -48,7 +52,11 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.file.Files
 import java.time.LocalDate
+import kotlin.math.abs
 
 /**
  * Pure JVM unit tests validating LessonCatalog, 6-character pairings, CoachCharacter, ProgressStore,
@@ -452,6 +460,124 @@ class SpeechTelemetryAnalyzerTest {
         )
         assertTrue(groundedPrompt.contains("clarity_score"))
         assertTrue(groundedPrompt.contains("framework_breakdown"))
+    }
+
+    /**
+     * Verifies PcmSoundSynthesizer generates valid 44-byte RIFF/WAVE headers, 44.1kHz 16-bit mono
+     * PCM waveforms with non-silent musical amplitude for all 7 Duolingo SoundEffects, and caches
+     * WAV files atomically on disk.
+     */
+    @Test
+    fun `pcm sound synthesizer generates valid 44_1khz 16bit wav files for all seven effects`() {
+        assertEquals(7, SoundEffect.entries.size)
+        val tempRoot = Files.createTempDirectory("speakstreak_sfx_test").toFile()
+        try {
+            val cachedMap = PcmSoundSynthesizer.ensureCachedWavFiles(tempRoot)
+            assertEquals(7, cachedMap.size)
+
+            for (effect in SoundEffect.entries) {
+                val wavFile = requireNotNull(cachedMap[effect])
+                assertTrue("WAV file missing for ${effect.name}", wavFile.exists())
+
+                val bytes = wavFile.readBytes()
+                assertTrue("WAV too short for ${effect.name}", bytes.size > PcmSoundSynthesizer.WAV_HEADER_BYTES + 2_000)
+
+                val riff = String(bytes, 0, 4, Charsets.US_ASCII)
+                val wave = String(bytes, 8, 4, Charsets.US_ASCII)
+                val fmt = String(bytes, 12, 4, Charsets.US_ASCII)
+                val data = String(bytes, 36, 4, Charsets.US_ASCII)
+                assertEquals("RIFF", riff)
+                assertEquals("WAVE", wave)
+                assertEquals("fmt ", fmt)
+                assertEquals("data", data)
+
+                val header = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+                assertEquals(bytes.size - 8, header.getInt(4))
+                assertEquals(1, header.getShort(20).toInt()) // PCM = 1
+                assertEquals(1, header.getShort(22).toInt()) // Mono = 1
+                assertEquals(44_100, header.getInt(24))
+                assertEquals(16, header.getShort(34).toInt())
+                val dataSize = header.getInt(40)
+                assertEquals(bytes.size - PcmSoundSynthesizer.WAV_HEADER_BYTES, dataSize)
+
+                var peakSample = 0
+                var sampleIdx = PcmSoundSynthesizer.WAV_HEADER_BYTES
+                while (sampleIdx + 1 < bytes.size) {
+                    val sample = header.getShort(sampleIdx).toInt()
+                    peakSample = maxOf(peakSample, abs(sample))
+                    sampleIdx += 2
+                }
+                assertTrue(
+                    "Expected audible non-silent peak for ${effect.name}, got $peakSample",
+                    peakSample in 6_000..32_767,
+                )
+            }
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    /**
+     * Verifies CharacterVoicePlayer infers male vs. female Google/Samsung TTS voices accurately,
+     * prioritizes Indian English ("en-IN") gender-matched offline voices, and calibrates pitch.
+     */
+    @Test
+    fun `character voice player selects gender matched indian english voices across all six characters`() {
+        val sampleVoices = listOf(
+            VoiceCandidateDescriptor(
+                name = "en-us-x-sfg-local",
+                language = "en",
+                country = "US",
+                quality = 400,
+                requiresNetwork = false,
+            ),
+            VoiceCandidateDescriptor(
+                name = "en-in-x-end-local",
+                language = "en",
+                country = "IN",
+                quality = 400,
+                requiresNetwork = false,
+                features = setOf("gender=male"),
+            ),
+            VoiceCandidateDescriptor(
+                name = "en-in-x-enc-local",
+                language = "en",
+                country = "IN",
+                quality = 400,
+                requiresNetwork = false,
+                features = setOf("gender=female"),
+            ),
+        )
+
+        assertEquals(CharacterGender.MALE, CharacterVoicePlayer.inferVoiceGender(sampleVoices[1]))
+        assertEquals(CharacterGender.FEMALE, CharacterVoicePlayer.inferVoiceGender(sampleVoices[2]))
+
+        for (character in CoachCharacter.entries) {
+            val selected = CharacterVoicePlayer.selectBestVoiceDescriptor(
+                candidates = sampleVoices,
+                targetGender = character.gender,
+                personaSeed = character.ordinal,
+            )
+            assertNotNull("Expected matched voice for ${character.name}", selected)
+            assertEquals(character.gender, CharacterVoicePlayer.inferVoiceGender(selected!!))
+            assertEquals("IN", selected.country)
+
+            val fallbackPitch = CharacterVoicePlayer.resolveEffectivePitch(
+                character = character,
+                matchedNativeGenderVoice = false,
+            )
+            val nativePitch = CharacterVoicePlayer.resolveEffectivePitch(
+                character = character,
+                matchedNativeGenderVoice = true,
+            )
+            if (character.gender == CharacterGender.MALE) {
+                assertTrue("Male fallback pitch should be < 1.0f for ${character.name}", fallbackPitch < 1.0f)
+                assertTrue(nativePitch <= 1.0f)
+            } else {
+                assertTrue("Female fallback pitch should be > 1.0f for ${character.name}", fallbackPitch > 1.0f)
+                assertTrue(nativePitch >= 1.0f)
+            }
+        }
     }
 
     /**

@@ -80,7 +80,7 @@ object AppConfig {
     const val SPEECH_POSSIBLY_COMPLETE_SILENCE_MS: Long = 1_800L
 
     // -------------------------------------------------------------------------
-    // Character Voice (en-IN TextToSpeech) Configuration
+    // Character Voice (en-IN TextToSpeech) & Zero-Asset Procedural SFX Config
     // -------------------------------------------------------------------------
 
     /** ISO language code for CharacterVoicePlayer on-device TextToSpeech. */
@@ -91,6 +91,44 @@ object AppConfig {
 
     /** Utterance ID prefix used for SpeakStreak character voice playback callbacks. */
     const val TTS_UTTERANCE_PREFIX: String = "speakstreak_char_line_"
+
+    /** Calibrated pitch & speechRate constants for gender-accurate en-IN character voices. */
+    const val TTS_KABIR_PITCH: Float = 0.88f
+    const val TTS_KABIR_RATE: Float = 1.02f
+    const val TTS_NAINA_PITCH: Float = 1.12f
+    const val TTS_NAINA_RATE: Float = 0.98f
+    const val TTS_ANANYA_PITCH: Float = 1.15f
+    const val TTS_ANANYA_RATE: Float = 0.96f
+    const val TTS_ROHAN_PITCH: Float = 0.82f
+    const val TTS_ROHAN_RATE: Float = 0.96f
+    const val TTS_ARJUN_PITCH: Float = 0.84f
+    const val TTS_ARJUN_RATE: Float = 0.99f
+    const val TTS_TARA_PITCH: Float = 1.08f
+    const val TTS_TARA_RATE: Float = 0.99f
+
+    /** Standard CD-grade sample rate (44.1kHz) for PcmSoundSynthesizer WAV clips. */
+    const val SFX_SAMPLE_RATE_HZ: Int = 44_100
+
+    /** Mono channel count (1) for lightweight UI SoundPool clips. */
+    const val SFX_CHANNELS: Int = 1
+
+    /** 16-bit signed little-endian PCM depth for WAV synthesis. */
+    const val SFX_BITS_PER_SAMPLE: Int = 16
+
+    /** Maximum concurrent SoundPool streams for overlapping UI taps and chimes. */
+    const val SFX_MAX_STREAMS: Int = 4
+
+    /** Default SoundPool playback gain for musical chimes, mic blips, and fanfares. */
+    const val SFX_MASTER_VOLUME: Float = 0.72f
+
+    /** Subtle tactile SoundPool playback gain for frequent UI button/chip taps. */
+    const val SFX_BUTTON_TAP_VOLUME: Float = 0.52f
+
+    /** Cache subdirectory under context.cacheDir storing procedurally synthesized WAV files. */
+    const val SFX_CACHE_SUBDIR: String = "speakstreak_sfx_v1"
+
+    /** Delay (ms) letting MIC_START finish before SpeechRecognizer opens the mic (prevents self-capture). */
+    const val MIC_START_SOUND_DELAY_MS: Long = 120L
 
     // -------------------------------------------------------------------------
     // On-Device Speech Telemetry Thresholds
@@ -343,6 +381,9 @@ object AppConfig {
 
     /** SharedPreferences key storing the user's Dark/Light theme boolean (default true = Dark). */
     const val PREF_KEY_IS_DARK_THEME: String = "is_dark_theme"
+
+    /** SharedPreferences key storing the user's Sound Effects On/Off boolean (default true = Sound ON). */
+    const val PREF_KEY_IS_SOUND_ENABLED: String = "is_sound_enabled"
 
     /**
      * Domain-specific vocabulary hints passed via RecognizerIntent.EXTRA_BIASING_STRINGS on API 33+

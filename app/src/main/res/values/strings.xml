@@ -15,6 +15,8 @@
     <string name="cd_xp_bolt">Total XP earned</string>
     <string name="cd_toggle_theme_to_light">Switch to Light theme</string>
     <string name="cd_toggle_theme_to_dark">Switch to Dark theme</string>
+    <string name="cd_mute_sound_effects">Mute sound effects</string>
+    <string name="cd_unmute_sound_effects">Unmute sound effects</string>
     <string name="cd_back_to_path">Back to Lesson Path</string>
     <string name="cd_back_to_recorder">Back to Voice Drill</string>
     <string name="cd_speak_character_line">Listen to %1$s speak in Indian English</string>

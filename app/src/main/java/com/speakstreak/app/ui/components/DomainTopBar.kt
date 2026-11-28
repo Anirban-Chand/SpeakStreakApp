@@ -7,12 +7,13 @@
  *   ModalBottomSheet (skipPartiallyExpanded = true) listing all 6 workplace domains (Sales, HR,
  *   Finance, Healthcare, Ops, Tech) with animated X/4 completion bars, Mentor & Challenger cast
  *   pairings (e.g., "Kabir & Naina"), and Unit Crown badges.
- * - Right: Daily Streak flame pill (🔥), cumulative XP bolt counter (⚡), and an instant 48.dp
- *   Light/Dark Theme toggle button (☀️ / 🌙) driven purely by Compose StateFlow state.
+ * - Right: Daily Streak flame pill (🔥), cumulative XP bolt counter (⚡), compact 48.dp Sound
+ *   On/Off speaker mute/unmute toggle (🔊 / 🔇), and an instant 48.dp Light/Dark Theme toggle
+ *   button (☀️ / 🌙) driven purely by Compose StateFlow state.
  *
  * Primary Use Cases:
  * 1. One-Tap Course Switching: Switch between all 6 career tracks cleanly from the top bar.
- * 2. Persistent Motivation HUD: Keeps Streak, XP, and Theme toggle visible above the path.
+ * 2. Persistent Motivation & Audio HUD: Keeps Streak, XP, Sound Mute, and Theme toggle visible above the path.
  */
 package com.speakstreak.app.ui.components
 
@@ -38,6 +39,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
@@ -67,8 +70,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.speakstreak.app.audio.LocalSoundEffectsPlayer
+import com.speakstreak.app.audio.SoundEffect
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.data.LessonCatalog
 import com.speakstreak.app.data.ProgressStore
@@ -78,14 +84,16 @@ import com.speakstreak.app.ui.theme.SpeakStreakTheme
 
 /**
  * Duolingo-style top bar featuring the left Domain Switcher pill + ModalBottomSheet and right
- * Streak, XP, and Light/Dark theme controls.
+ * Streak, XP, Sound Mute/Unmute, and Light/Dark theme controls.
  *
  * @param selectedTrack Currently active CareerTrack.
  * @param streakDays Persisted daily speaking streak count.
  * @param totalXp Cumulative earned XP.
  * @param completedLessonIds Set of completed lesson IDs across all 6 tracks.
  * @param isDarkTheme True when Dark theme (#131F24) is active; false for Light (#FFFFFF).
+ * @param isSoundEnabled True when Duolingo UI sound effects are unmuted; false when muted.
  * @param onSelectTrack Callback invoked when the user chooses a CareerTrack in the switcher sheet.
+ * @param onToggleSound Callback invoked when the user taps the speaker mute/unmute button.
  * @param onToggleTheme Callback invoked when the user taps the ☀️ / 🌙 button.
  * @param modifier Optional Compose Modifier.
  */
@@ -97,11 +105,14 @@ fun DomainTopBar(
     totalXp: Int,
     completedLessonIds: Set<String>,
     isDarkTheme: Boolean,
+    isSoundEnabled: Boolean,
     onSelectTrack: (CareerTrack) -> Unit,
+    onToggleSound: () -> Unit,
     onToggleTheme: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ext = SpeakStreakTheme.extendedColors
+    val playSoundEffect = LocalSoundEffectsPlayer.current
     val activeMeta = LessonCatalog.getUnitMeta(selectedTrack)
     var isSheetOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -114,25 +125,29 @@ fun DomainTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             // Left: Active Domain Flag/Badge Pill (opens ModalBottomSheet)
             Row(
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(ext.cardFace)
                     .border(width = 2.dp, color = ext.cardLip, shape = RoundedCornerShape(14.dp))
                     .clickable(
                         role = Role.Button,
-                        onClick = { isSheetOpen = true },
+                        onClick = {
+                            playSoundEffect(SoundEffect.BUTTON_TAP)
+                            isSheetOpen = true
+                        },
                     )
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(horizontal = 11.dp, vertical = 8.dp)
                     .testTag("domain_switcher_pill"),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Text(
                     text = activeMeta.flagEmoji,
@@ -142,6 +157,8 @@ fun DomainTopBar(
                     text = selectedTrack.title,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Icon(
                     imageVector = Icons.Filled.ExpandMore,
@@ -150,34 +167,37 @@ fun DomainTopBar(
                         selectedTrack.title,
                     ),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
 
-            // Right: Streak Flame + XP Bolt + Instant Light/Dark Toggle
+            Spacer(modifier = Modifier.width(6.dp))
+
+            // Right: Streak Flame + XP Bolt + Sound On/Off Toggle + Instant Light/Dark Toggle
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .background(ext.streakOrange.copy(alpha = 0.14f))
-                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                        .padding(horizontal = 8.dp, vertical = 7.dp)
                         .testTag("topbar_streak_pill"),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.LocalFireDepartment,
                         contentDescription = stringResource(R.string.cd_streak_flame),
                         tint = ext.streakOrange,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                     Text(
                         text = stringResource(R.string.streak_count_short_format, streakDays),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = ext.streakOrange,
+                        maxLines = 1,
                     )
                 }
 
@@ -185,43 +205,85 @@ fun DomainTopBar(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .background(ext.crownGold.copy(alpha = 0.16f))
-                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                        .padding(horizontal = 8.dp, vertical = 7.dp)
                         .testTag("topbar_xp_pill"),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Bolt,
                         contentDescription = stringResource(R.string.cd_xp_bolt),
                         tint = if (isDarkTheme) ext.crownGold else ext.streakOrange,
-                        modifier = Modifier.size(19.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                     Text(
                         text = stringResource(R.string.xp_count_short_format, totalXp),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = if (isDarkTheme) ext.crownGold else ext.streakOrange,
+                        maxLines = 1,
                     )
+                }
+
+                IconButton(
+                    onClick = onToggleSound,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("sound_toggle_button"),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(ext.cardFace)
+                            .border(width = 2.dp, color = ext.cardLip, shape = CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isSoundEnabled) {
+                                Icons.AutoMirrored.Filled.VolumeUp
+                            } else {
+                                Icons.AutoMirrored.Filled.VolumeOff
+                            },
+                            contentDescription = if (isSoundEnabled) {
+                                stringResource(R.string.cd_mute_sound_effects)
+                            } else {
+                                stringResource(R.string.cd_unmute_sound_effects)
+                            },
+                            tint = if (isSoundEnabled) {
+                                ext.featherGreen
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
 
                 IconButton(
                     onClick = onToggleTheme,
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(CircleShape)
-                        .background(ext.cardFace)
-                        .border(width = 2.dp, color = ext.cardLip, shape = CircleShape)
                         .testTag("theme_toggle_button"),
                 ) {
-                    Icon(
-                        imageVector = if (isDarkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-                        contentDescription = if (isDarkTheme) {
-                            stringResource(R.string.cd_toggle_theme_to_light)
-                        } else {
-                            stringResource(R.string.cd_toggle_theme_to_dark)
-                        },
-                        tint = if (isDarkTheme) ext.crownGold else ext.skyBlue,
-                        modifier = Modifier.size(22.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(ext.cardFace)
+                            .border(width = 2.dp, color = ext.cardLip, shape = CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isDarkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                            contentDescription = if (isDarkTheme) {
+                                stringResource(R.string.cd_toggle_theme_to_light)
+                            } else {
+                                stringResource(R.string.cd_toggle_theme_to_dark)
+                            },
+                            tint = if (isDarkTheme) ext.crownGold else ext.skyBlue,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
         }

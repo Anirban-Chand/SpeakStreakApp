@@ -231,8 +231,8 @@ enum class CoachCharacter(
         ),
         accentHex = AppConfig.CHAR_KABIR_PRIMARY_HEX,
         secondaryHex = AppConfig.CHAR_KABIR_SECONDARY_HEX,
-        ttsPitch = 0.96f,
-        ttsSpeechRate = 1.02f,
+        ttsPitch = AppConfig.TTS_KABIR_PITCH,
+        ttsSpeechRate = AppConfig.TTS_KABIR_RATE,
         pathPepTalk = "Anchor the ROI in sentence one and own the renewal!",
     ),
     NAINA(
@@ -254,8 +254,8 @@ enum class CoachCharacter(
         ),
         accentHex = AppConfig.CHAR_NAINA_PRIMARY_HEX,
         secondaryHex = AppConfig.CHAR_NAINA_SECONDARY_HEX,
-        ttsPitch = 1.08f,
-        ttsSpeechRate = 0.98f,
+        ttsPitch = AppConfig.TTS_NAINA_PITCH,
+        ttsSpeechRate = AppConfig.TTS_NAINA_RATE,
         pathPepTalk = "Convince me with hard ₹ payback—zero sales fluff.",
     ),
     ANANYA(
@@ -277,8 +277,8 @@ enum class CoachCharacter(
         ),
         accentHex = AppConfig.CHAR_ANANYA_PRIMARY_HEX,
         secondaryHex = AppConfig.CHAR_ANANYA_SECONDARY_HEX,
-        ttsPitch = 1.10f,
-        ttsSpeechRate = 0.96f,
+        ttsPitch = AppConfig.TTS_ANANYA_PITCH,
+        ttsSpeechRate = AppConfig.TTS_ANANYA_RATE,
         pathPepTalk = "Warm empathy first, firm timeline second—never hedge.",
     ),
     ROHAN(
@@ -300,8 +300,8 @@ enum class CoachCharacter(
         ),
         accentHex = AppConfig.CHAR_ROHAN_PRIMARY_HEX,
         secondaryHex = AppConfig.CHAR_ROHAN_SECONDARY_HEX,
-        ttsPitch = 0.91f,
-        ttsSpeechRate = 0.96f,
+        ttsPitch = AppConfig.TTS_ROHAN_PITCH,
+        ttsSpeechRate = AppConfig.TTS_ROHAN_RATE,
         pathPepTalk = "Pair every variance number with a clear recovery date.",
     ),
     ARJUN(
@@ -323,8 +323,8 @@ enum class CoachCharacter(
         ),
         accentHex = AppConfig.CHAR_ARJUN_PRIMARY_HEX,
         secondaryHex = AppConfig.CHAR_ARJUN_SECONDARY_HEX,
-        ttsPitch = 0.89f,
-        ttsSpeechRate = 0.99f,
+        ttsPitch = AppConfig.TTS_ARJUN_PITCH,
+        ttsSpeechRate = AppConfig.TTS_ARJUN_RATE,
         pathPepTalk = "State customer impact and recovery action in 15 seconds.",
     ),
     TARA(
@@ -346,8 +346,8 @@ enum class CoachCharacter(
         ),
         accentHex = AppConfig.CHAR_TARA_PRIMARY_HEX,
         secondaryHex = AppConfig.CHAR_TARA_SECONDARY_HEX,
-        ttsPitch = 1.05f,
-        ttsSpeechRate = 0.99f,
+        ttsPitch = AppConfig.TTS_TARA_PITCH,
+        ttsSpeechRate = AppConfig.TTS_TARA_RATE,
         pathPepTalk = "Mitigation status first, root cause second, zero filler.",
     );
 

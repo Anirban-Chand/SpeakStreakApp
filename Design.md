@@ -46,7 +46,26 @@ Every workplace course pairs **two distinct, borderless 1.3x upper-body corporat
 
 ---
 
-## 4. Dual Light & Dark Palette & Preserved Zero-Burn Backend
+## 4. Zero-Asset Duolingo Sound Design & Gender-Matched `en-IN` Character Voices
+
+### Procedural 16-Bit 44.1kHz PCM Musical Sound Engine (`SoundEffect.kt` + `PcmSoundSynthesizer.kt` + `SoundEffectsManager.kt`)
+- **Zero External Audio Assets & Zero Harsh DTMF Beeps**: Synthesizes warm, musical 16-bit signed mono 44.1kHz PCM waveforms (fundamental sine + soft 2x/3x harmonic shimmer + click-free raised-cosine attack + exponential decay) wrapped in standard 44-byte `RIFF`/`WAVE` headers inside `context.cacheDir/speakstreak_sfx_v1`:
+  - `BUTTON_TAP`: `55ms` crisp soft tactile pop (`680Hz → 420Hz`) across `Duo3DButton`, word chips, option cards, domain switcher, back buttons, and toggles.
+  - `MIC_START`: `85ms` clean rising two-note blip (`C5 523.25Hz → G5 783.99Hz`) with a `120ms` (`MIC_START_SOUND_DELAY_MS`) pre-capture guard so `SpeechRecognizer` never self-records the UI blip.
+  - `MIC_STOP`: `85ms` soft falling two-note blip (`G5 → C5`).
+  - `ANSWER_CORRECT`: `220ms` bright rising major triad chime (`C5 → E5 → G5`).
+  - `ANSWER_WRONG`: `200ms` soft muted descending two-note boop (`310Hz → 230Hz`).
+  - `LESSON_START`: `260ms` energetic upbeat 3-note arpeggio (`C5 → E5 → G5`).
+  - `LESSON_COMPLETE`: `520ms` celebratory 4-note C-major fanfare chord (`C5 → E5 → G5 → C6`).
+- **Low-Latency `SoundPool` & Persisted Top-Bar Mute Toggle**: `SoundEffectsManager` preloads all 7 clips on `Dispatchers.IO` (`USAGE_GAME`, `CONTENT_TYPE_SONIFICATION`, `maxStreams = 4`), persists `is_sound_enabled` (default `true`) in `SharedPreferences` toggled via the `DomainTopBar` speaker icon (`sound_toggle_button`), and releases native memory in `ViewModel.onCleared()`.
+
+### Android 13+ Package Visibility & Gender-Matched Character Voices (`AndroidManifest.xml` + `CharacterVoicePlayer.kt`)
+- **Samsung S24 Ultra / API 33+ TTS Binding**: Declares `<intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>` inside `<queries>` in `AndroidManifest.xml` and binds `AudioAttributes(USAGE_MEDIA, CONTENT_TYPE_SPEECH)` so character speech works reliably even when the ringer is on vibrate.
+- **Gender-Matched `en-IN` Voice Discovery & Cold-Start Queuing**: `CharacterVoicePlayer` inspects installed `TextToSpeech` `Voice` descriptors (Google Speech Services & Samsung TTS), selecting male `en-IN` voices for `Kabir`, `Rohan`, and `Arjun` and female `en-IN` voices for `Naina`, `Ananya`, and `Tara` paired with calibrated pitch/rate tuning and cold-start utterance queuing.
+
+---
+
+## 5. Dual Light & Dark Palette & Preserved Zero-Burn Backend
 - **Dark Theme**: Canvas `#131F24`, Card `#1B2B32`, Elevated `#223640`, Border/Lip `#2B3E47`, Text `#FFFFFF`, Muted `#8CA0AB`.
 - **Light Theme**: Canvas `#FFFFFF`, Card `#F7F7F7`, Elevated `#EFEFEF`, Border/Lip `#E5E5E5`, Text `#3C3C3C`, Muted `#777777`.
 - **Brand Accents**: Feather Green `#58CC02` (lip `#46A302` / `#58A700`), Sky Blue `#1CB0F6` (`#1899D6`), Streak Orange `#FF9600` (`#D67E00`), Coral Red `#FF4B4B` (`#EA2B2B`), Crown Gold `#FFC800` (`#D9A600`), Mastery Purple `#CE82FF` (`#A559D9`).
@@ -54,7 +73,7 @@ Every workplace course pairs **two distinct, borderless 1.3x upper-body corporat
 
 ---
 
-## 5. Modular MVVM File Tree (`com.speakstreak.app` + `com.example.MainActivity`)
+## 6. Modular MVVM File Tree (`com.speakstreak.app` + `com.example.MainActivity`)
 
 ```text
 app/src/main/java/
@@ -79,29 +98,33 @@ app/src/main/java/
     │   ├── LessonCatalog.kt                    # 24 gamified path lessons + non-repeating Mentor/Challenger pairs + Boss Roleplay prompts
     │   ├── StreakStore.kt                      # SharedPreferences calendar-day streak (ISO YYYY-MM-DD)
     │   └── ProgressStore.kt                    # SharedPreferences completedLessonIds, totalXp, activeDomain, and isDarkTheme
+    ├── audio/
+    │   ├── SoundEffect.kt                          # 7 semantic Duolingo UI sound effects + default gain & cache filename
+    │   ├── PcmSoundSynthesizer.kt                  # Procedural 16-bit 44.1kHz mono PCM musical synthesizer + 44-byte WAV encoder
+    │   └── SoundEffectsManager.kt                  # SoundPool (USAGE_GAME/SONIFICATION) preloader + persisted Sound On/Off toggle
     ├── speech/
-    │   ├── SpeechCaptureState.kt               # Finite SpeechCaptureState enum & SpeechCaptureListener
-    │   ├── SpeechModelHelper.kt                # API 33+ en-IN on-device recognition support & download helper
-    │   ├── SpeechCaptureManager.kt             # Main-thread API 33+ segmented SpeechRecognizer, domain biasing, RmsPauseTracker
-    │   └── CharacterVoicePlayer.kt             # Shared en-IN Android TextToSpeech wrapper (mic-safe stop + onCleared shutdown)
+    │   ├── SpeechCaptureState.kt                   # Finite SpeechCaptureState enum & SpeechCaptureListener
+    │   ├── SpeechModelHelper.kt                    # API 33+ en-IN on-device recognition support & download helper
+    │   ├── SpeechCaptureManager.kt                 # Main-thread API 33+ segmented SpeechRecognizer, domain biasing, RmsPauseTracker
+    │   └── CharacterVoicePlayer.kt                 # Gender-matched en-IN Android TextToSpeech wrapper (USAGE_MEDIA/SPEECH + cold-start queue)
     ├── telemetry/
-    │   └── TelemetryEngine.kt                  # Pure on-device WPM, filler-word breakdown, and pause classification
+    │   └── TelemetryEngine.kt                      # Pure on-device WPM, filler-word breakdown, and pause classification
     ├── ai/
-    │   ├── CoachingSchemaFactory.kt            # Gemini 4 Schema.obj(...) + GenerationConfig (ThinkingLevel.LOW, no temperature/topP/topK)
-    │   ├── CoachingResultParser.kt             # Direct org.json.JSONObject parser clamping clarity_score to 0-100
-    │   └── GeminiCoachClient.kt                # Firebase.ai(backend = GenerativeBackend.googleAI()) coaching client
+    │   ├── CoachingSchemaFactory.kt                # Gemini 4 Schema.obj(...) + GenerationConfig (ThinkingLevel.LOW, no temperature/topP/topK)
+    │   ├── CoachingResultParser.kt                 # Direct org.json.JSONObject parser clamping clarity_score to 0-100
+    │   └── GeminiCoachClient.kt                    # Firebase.ai(backend = GenerativeBackend.googleAI()) coaching client
     └── ui/
         ├── theme/
-        │   ├── Color.kt                        # Duolingo Dark (#131F24) & Light (#FFFFFF) + brand & 3D lip colors
-        │   ├── Type.kt                         # Bundled Nunito ExtraBold/Bold/SemiBold/Normal Typography
-        │   └── SpeakStreakTheme.kt             # Reactive Material 3 Light/Dark ColorScheme + SpeakStreakExtendedColors
+        │   ├── Color.kt                            # Duolingo Dark (#131F24) & Light (#FFFFFF) + brand & 3D lip colors
+        │   ├── Type.kt                             # Bundled Nunito ExtraBold/Bold/SemiBold/Normal Typography
+        │   └── SpeakStreakTheme.kt                 # Reactive Material 3 Light/Dark ColorScheme + SpeakStreakExtendedColors
         ├── components/
-        │   ├── DuoControls.kt                  # MediumBouncy Duo3DButton, Duo3DCard, and DuoLessonNode (float START pill + pulsing halo)
-        │   ├── LessonPathConnector.kt          # Smooth cubic Bezier S-curve Canvas connector + animated #58CC02 fill
-        │   ├── CharacterAvatar.kt              # Upper-body Compose Canvas vector illustrations + blink + 8 articulated arm poses
-        │   ├── InteractiveCharacterStage.kt    # Live waving, ear-listening, lip-synced presenting, chin-thinking & score gesture stage
-        │   ├── CharacterDialogueBubble.kt      # Animated upper-body avatar + comic speech bubble + en-IN speaker button
-        │   └── DomainTopBar.kt                 # Left Domain Switcher pill + ModalBottomSheet; Right Streak, XP & ☀️/🌙 toggle
+        │   ├── DuoControls.kt                      # MediumBouncy Duo3DButton (+ BUTTON_TAP), Duo3DCard, and DuoLessonNode
+        │   ├── LessonPathConnector.kt              # Smooth cubic Bezier S-curve Canvas connector + animated #58CC02 fill
+        │   ├── CharacterAvatar.kt                  # Borderless 1.3x corporate vector illustrations + blink + 8 articulated arm poses
+        │   ├── InteractiveCharacterStage.kt        # Live waving, ear-listening, lip-synced presenting, chin-thinking & score gesture stage
+        │   ├── CharacterDialogueBubble.kt          # Borderless 1.3x avatar + comic speech bubble + en-IN speaker button
+        │   └── DomainTopBar.kt                     # Left Domain Switcher pill + sheet; Right Streak, XP, 🔊/🔇 Sound & ☀️/🌙 Theme toggles
         ├── state/
         │   └── SpeakStreakUiState.kt           # Single immutable SpeakStreakUiState + sealed CoachingUiState
         ├── viewmodel/

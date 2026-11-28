@@ -9,16 +9,20 @@
  *    theme, active CareerTrack, completed lesson IDs, XP, and daily streak at startup. Toggles
  *    Dark/Light theme purely via StateFlow without ever calling Activity.recreate().
  * 2. Interactive Skill Drills (Lessons 1 & 2): Evaluates Sharp Opener multiple-choice selections
- *    and Cut the Fluff word-chip strikeouts, awarding +15/+20 XP and updating daily streak.
- * 3. Character Voice Synthesis (CharacterVoicePlayer): Speaks en-IN character lines on demand,
- *    automatically halts TTS BEFORE SpeechCaptureManager.startCapture(...) so mic capture never
- *    records character audio, and shuts down cleanly inside onCleared().
+ *    and Cut the Fluff word-chip strikeouts, awarding +15/+20 XP, updating daily streak, and
+ *    playing Duolingo ANSWER_CORRECT / ANSWER_WRONG chimes.
+ * 3. Zero-Asset Sound Design & Gender-Matched Character Voices (SoundEffectsManager +
+ *    CharacterVoicePlayer): Preloads procedural 44.1kHz PCM WAV clips in SoundPool, persists
+ *    Sound On/Off preference, speaks gender-matched en-IN character lines, halts TTS + delays mic
+ *    capture by MIC_START_SOUND_DELAY_MS after MIC_START so SpeechRecognizer never records app
+ *    audio, and releases both audio engines cleanly inside onCleared().
  * 4. API 33+ On-Device Speech & Gemini 4 Coaching (Lessons 3 & 4): Preserves SpeechModelHelper,
  *    SpeechCaptureManager, TelemetryEngine, and GeminiCoachClient ("gemini-4-hydrogen",
- *    ThinkingLevel.LOW), awarding +35/+50 XP and unlocking the Unit Crown on Boss Roleplay completion.
+ *    ThinkingLevel.LOW), awarding +35/+50 XP, playing LESSON_COMPLETE fanfare, and unlocking the
+ *    Unit Crown on Boss Roleplay completion.
  *
  * Primary Use Cases:
- * 1. Top-Bar Domain & Theme Switching: Instant domain & palette transitions.
+ * 1. Top-Bar Domain, Sound & Theme Switching: Instant domain, mute, and palette transitions.
  * 2. Winding 4-Lesson Path Progression: Supports both sequential progression and tap-any-node demos.
  * 3. Zero-Burn Voice & Boss Coaching: Local telemetry + grounded Gemini 4 rewrites + character reactions.
  */
@@ -29,6 +33,8 @@ import android.speech.SpeechRecognizer
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.speakstreak.app.ai.GeminiCoachClient
+import com.speakstreak.app.audio.SoundEffect
+import com.speakstreak.app.audio.SoundEffectsManager
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.data.LessonCatalog
 import com.speakstreak.app.data.ProgressStore
@@ -69,6 +75,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
 
     private val streakStore = StreakStore(application.applicationContext)
     private val progressStore = ProgressStore(application.applicationContext)
+    private val soundEffectsManager = SoundEffectsManager(application.applicationContext)
     private val coachClient = GeminiCoachClient(modelName = AppConfig.DEFAULT_COACH_MODEL)
     private val speechModelHelper = SpeechModelHelper(application.applicationContext)
 
@@ -82,6 +89,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     private val _uiState = MutableStateFlow(
         SpeakStreakUiState(
             isDarkTheme = progressStore.isDarkTheme(),
+            isSoundEnabled = soundEffectsManager.isSoundEnabled(),
             selectedTrack = initialTrack,
             activeLesson = initialActiveLesson,
             activePrompt = initialActiveLesson.drillPrompt ?: PromptCatalog.getPromptForTrack(initialTrack),
@@ -96,6 +104,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     val uiState: StateFlow<SpeakStreakUiState> = _uiState.asStateFlow()
 
     private var timerJob: Job? = null
+    private var micStartJob: Job? = null
     private var coachingJob: Job? = null
 
     private val characterVoicePlayer = CharacterVoicePlayer(
@@ -236,10 +245,39 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             fn = "SpeakStreakViewModel.toggleTheme",
             params = mapOf("isDarkTheme" to nextDark),
         )
+        soundEffectsManager.play(SoundEffect.BUTTON_TAP)
         progressStore.setDarkTheme(nextDark)
         _uiState.update { current ->
             current.copy(isDarkTheme = nextDark)
         }
+    }
+
+    /**
+     * Toggles Duolingo UI sound effects On/Off from the top-bar speaker button and persists the
+     * preference in SharedPreferences. Also stops any active character TTS when muting.
+     */
+    fun toggleSoundEnabled() {
+        val nextEnabled = !_uiState.value.isSoundEnabled
+        SpeakStreakLogger.logFunctionCall(
+            fn = "SpeakStreakViewModel.toggleSoundEnabled",
+            params = mapOf("isSoundEnabled" to nextEnabled),
+        )
+        if (!nextEnabled) {
+            characterVoicePlayer.stop()
+        }
+        soundEffectsManager.setSoundEnabled(nextEnabled)
+        _uiState.update { current ->
+            current.copy(isSoundEnabled = nextEnabled)
+        }
+    }
+
+    /**
+     * Plays a procedural Duolingo [SoundEffect] through SoundEffectsManager when sound is enabled.
+     *
+     * @param effect SoundEffect to trigger.
+     */
+    fun playSound(effect: SoundEffect) {
+        soundEffectsManager.play(effect)
     }
 
     /**
@@ -272,6 +310,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             fn = "SpeakStreakViewModel.selectTrack",
             params = mapOf("track" to track.name),
         )
+        soundEffectsManager.play(SoundEffect.BUTTON_TAP)
         characterVoicePlayer.stop()
         stopCaptureSession(targetState = SpeechCaptureState.READY)
         progressStore.setActiveDomain(track)
@@ -302,7 +341,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
 
     /**
      * Opens any of the 4 lesson nodes on HomePathScreen (supporting both sequential play and
-     * tap-any-node demo flexibility) and resets interactive or voice drill state cleanly.
+     * tap-any-node demo flexibility), plays the upbeat LESSON_START arpeggio, and resets state cleanly.
      *
      * @param lesson Lesson node tapped by the user.
      */
@@ -317,6 +356,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         )
         characterVoicePlayer.stop()
         stopCaptureSession(targetState = SpeechCaptureState.READY)
+        soundEffectsManager.play(SoundEffect.LESSON_START)
         val resolvedPrompt = lesson.drillPrompt ?: PromptCatalog.getPromptForTrack(lesson.track)
 
         _uiState.update { current ->
@@ -387,6 +427,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             params = mapOf("optionId" to optionId),
         )
         if (_uiState.value.skillCheckSubmitted) return
+        soundEffectsManager.play(SoundEffect.BUTTON_TAP)
         _uiState.update { current ->
             current.copy(selectedOptionId = optionId)
         }
@@ -403,6 +444,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             params = mapOf("chipIndex" to chipIndex),
         )
         if (_uiState.value.skillCheckSubmitted) return
+        soundEffectsManager.play(SoundEffect.BUTTON_TAP)
         _uiState.update { current ->
             val nextSet = if (chipIndex in current.struckChipIndices) {
                 current.struckChipIndices - chipIndex
@@ -415,8 +457,8 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
 
     /**
      * Evaluates the user's answer in Lesson 1 (SHARP_OPENER) or Lesson 2 (CUT_THE_FLUFF),
-     * revealing Duolingo's slide-up green ("Nice!") or coral red ("Almost!") check banner,
-     * and persisting XP + calendar streak on success.
+     * playing ANSWER_CORRECT or ANSWER_WRONG, revealing Duolingo's slide-up green ("Nice!") or
+     * coral red ("Almost!") check banner, and persisting XP + calendar streak on success.
      */
     fun submitSkillCheck() {
         val snapshot = _uiState.value
@@ -436,6 +478,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 } ?: return
 
                 if (chosen.isCorrect) {
+                    soundEffectsManager.play(SoundEffect.ANSWER_CORRECT)
                     val progressUpdate = progressStore.recordLessonCompleted(lesson)
                     val streakUpdate = streakStore.recordCompletion()
                     _uiState.update { current ->
@@ -451,6 +494,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                         )
                     }
                 } else {
+                    soundEffectsManager.play(SoundEffect.ANSWER_WRONG)
                     _uiState.update { current ->
                         current.copy(
                             skillCheckSubmitted = true,
@@ -470,6 +514,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 val isExactMatch = snapshot.struckChipIndices == expectedFluffIndices
 
                 if (isExactMatch) {
+                    soundEffectsManager.play(SoundEffect.ANSWER_CORRECT)
                     val progressUpdate = progressStore.recordLessonCompleted(lesson)
                     val streakUpdate = streakStore.recordCompletion()
                     _uiState.update { current ->
@@ -485,6 +530,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                         )
                     }
                 } else {
+                    soundEffectsManager.play(SoundEffect.ANSWER_WRONG)
                     _uiState.update { current ->
                         current.copy(
                             skillCheckSubmitted = true,
@@ -543,8 +589,9 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
-     * Halts any active character TTS playback first, verifies RECORD_AUDIO permission, and starts
-     * live API 33+ on-device SpeechRecognizer capture + the 60-second countdown timer.
+     * Halts any active character TTS playback first, verifies RECORD_AUDIO permission, plays the
+     * rising MIC_START blip, and starts live API 33+ on-device SpeechRecognizer capture after
+     * MIC_START_SOUND_DELAY_MS so SpeechRecognizer never self-captures the UI blip.
      */
     fun startRecording() {
         val activeTrack = _uiState.value.selectedTrack
@@ -558,8 +605,11 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
 
         // CRITICAL: Stop character TTS immediately so microphone capture never records TTS audio.
         characterVoicePlayer.stop()
+        micStartJob?.cancel()
+        micStartJob = null
 
         if (!speechCaptureManager.hasRecordAudioPermission()) {
+            soundEffectsManager.play(SoundEffect.ANSWER_WRONG)
             _uiState.update { current ->
                 current.copy(
                     isRecording = false,
@@ -570,6 +620,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         }
 
         if (!speechCaptureManager.isRecognitionAvailable()) {
+            soundEffectsManager.play(SoundEffect.ANSWER_WRONG)
             _uiState.update { current ->
                 current.copy(
                     isRecording = false,
@@ -611,18 +662,31 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             )
         }
 
+        val shouldDelayForBlip = _uiState.value.isSoundEnabled
+        soundEffectsManager.play(SoundEffect.MIC_START)
         startCountdownTimer()
-        speechCaptureManager.startCapture(track = activeTrack)
+        micStartJob = viewModelScope.launch {
+            if (shouldDelayForBlip) {
+                delay(AppConfig.MIC_START_SOUND_DELAY_MS)
+            }
+            if (_uiState.value.isRecording) {
+                speechCaptureManager.startCapture(track = activeTrack)
+            }
+        }
     }
 
     /**
-     * Stops or pauses active speech capture while preserving any captured transcript and RMS pause.
+     * Stops or pauses active speech capture while playing the soft falling MIC_STOP blip and
+     * preserving any captured transcript and RMS pause.
      */
     fun stopRecording() {
         SpeakStreakLogger.logFunctionCall(
             fn = "SpeakStreakViewModel.stopRecording",
             params = mapOf("remainingSeconds" to _uiState.value.remainingSeconds),
         )
+        if (_uiState.value.isRecording) {
+            soundEffectsManager.play(SoundEffect.MIC_STOP)
+        }
         val nextState = if (_uiState.value.remainingSeconds == 0) {
             SpeechCaptureState.COMPLETED
         } else {
@@ -636,6 +700,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
      */
     fun onRecordAudioPermissionDenied() {
         SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakViewModel.onRecordAudioPermissionDenied")
+        soundEffectsManager.play(SoundEffect.ANSWER_WRONG)
         stopCaptureSession(targetState = SpeechCaptureState.PERMISSION_DENIED)
     }
 
@@ -673,6 +738,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 "lessonId" to _uiState.value.activeLesson.id,
             ),
         )
+        soundEffectsManager.play(SoundEffect.BUTTON_TAP)
         stopCaptureSession(
             targetState = if (enabled) SpeechCaptureState.PAUSED else SpeechCaptureState.READY,
         )
@@ -813,6 +879,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 )
                 val progressUpdate = progressStore.recordLessonCompleted(lesson)
                 val streakUpdate = streakStore.recordCompletion()
+                soundEffectsManager.play(SoundEffect.LESSON_COMPLETE)
                 _uiState.update { current ->
                     current.copy(
                         completedLessonIds = progressUpdate.completedLessonIds,
@@ -837,6 +904,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                     message = "Coaching timed out",
                     throwable = e,
                 )
+                soundEffectsManager.play(SoundEffect.ANSWER_WRONG)
                 _uiState.update { current ->
                     current.copy(
                         coachingState = CoachingUiState.Error(
@@ -856,6 +924,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                     message = "Coaching failed",
                     throwable = e,
                 )
+                soundEffectsManager.play(SoundEffect.ANSWER_WRONG)
                 _uiState.update { current ->
                     current.copy(
                         coachingState = CoachingUiState.Error(
@@ -888,6 +957,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                     )
                 }
                 if (willFinish) {
+                    soundEffectsManager.play(SoundEffect.MIC_STOP)
                     stopCaptureSession(targetState = SpeechCaptureState.COMPLETED)
                     break
                 }
@@ -896,12 +966,14 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
-     * Halts the timer and SpeechCaptureManager while committing any in-flight partial speech and RMS pause.
+     * Halts the timer, pending mic-start job, and SpeechCaptureManager while committing any in-flight partial speech and RMS pause.
      *
      * @param targetState Next finite SpeechCaptureState to surface in the UI.
      */
     private fun stopCaptureSession(targetState: SpeechCaptureState) {
         stopTimerOnly()
+        micStartJob?.cancel()
+        micStartJob = null
         val trackerPauseMs = speechCaptureManager.getLongestMeasuredPauseMs().takeIf { it > 0L }
         speechCaptureManager.stopCapture()
         _uiState.update { current ->
@@ -942,12 +1014,14 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
-     * Releases all coroutines and destroys CharacterVoicePlayer, SpeechCaptureManager, and SpeechModelHelper.
+     * Releases all coroutines and destroys SoundEffectsManager, CharacterVoicePlayer, SpeechCaptureManager, and SpeechModelHelper.
      */
     override fun onCleared() {
         SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakViewModel.onCleared")
         stopTimerOnly()
+        micStartJob?.cancel()
         coachingJob?.cancel()
+        soundEffectsManager.release()
         characterVoicePlayer.shutdown()
         speechCaptureManager.destroy()
         speechModelHelper.destroy()

@@ -98,6 +98,7 @@ import kotlinx.coroutines.launch
  *
  * @param uiState Immutable SpeakStreakUiState snapshot.
  * @param onSelectTrack Callback invoked when switching domains in the top-bar bottom sheet.
+ * @param onToggleSound Callback invoked when tapping the top-bar speaker mute/unmute button.
  * @param onToggleTheme Callback invoked when tapping the ☀️ / 🌙 theme toggle.
  * @param onSelectLesson Callback invoked when tapping any of the 4 circular lesson nodes.
  * @param onSpeakPepTalk Callback invoked when tapping a standing mascot character on the path.
@@ -106,6 +107,7 @@ import kotlinx.coroutines.launch
 fun HomePathScreen(
     uiState: SpeakStreakUiState,
     onSelectTrack: (CareerTrack) -> Unit,
+    onToggleSound: () -> Unit,
     onToggleTheme: () -> Unit,
     onSelectLesson: (Lesson) -> Unit,
     onSpeakPepTalk: (String, CoachCharacter) -> Unit,
@@ -128,7 +130,9 @@ fun HomePathScreen(
                 totalXp = uiState.totalXp,
                 completedLessonIds = uiState.completedLessonIds,
                 isDarkTheme = uiState.isDarkTheme,
+                isSoundEnabled = uiState.isSoundEnabled,
                 onSelectTrack = onSelectTrack,
+                onToggleSound = onToggleSound,
                 onToggleTheme = onToggleTheme,
             )
         },

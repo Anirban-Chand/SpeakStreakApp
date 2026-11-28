@@ -36,6 +36,7 @@ import com.speakstreak.app.telemetry.TelemetryEngine
  * Single immutable state snapshot driving all four SpeakStreak Compose screens.
  *
  * @property isDarkTheme True when Duolingo Dark (#131F24) is active; false for Light (#FFFFFF).
+ * @property isSoundEnabled True when procedural Duolingo sound effects are enabled; false when muted.
  * @property selectedTrack Active workplace CareerTrack selected in the top-bar Domain Switcher.
  * @property activeLesson Currently selected Lesson from LessonCatalog (Lessons 1..4).
  * @property activePrompt Curated 60s DrillPrompt backing Lesson 3 (Voice Drill) or Lesson 4 (Boss Roleplay).
@@ -64,6 +65,7 @@ import com.speakstreak.app.telemetry.TelemetryEngine
  */
 data class SpeakStreakUiState(
     val isDarkTheme: Boolean = true,
+    val isSoundEnabled: Boolean = true,
     val selectedTrack: CareerTrack = CareerTrack.SALES,
     val activeLesson: Lesson = LessonCatalog.getLessonsForTrack(CareerTrack.SALES).first(),
     val activePrompt: DrillPrompt = PromptCatalog.getPromptForTrack(CareerTrack.SALES),

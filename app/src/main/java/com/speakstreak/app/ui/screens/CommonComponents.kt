@@ -41,6 +41,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.speakstreak.app.audio.LocalSoundEffectsPlayer
+import com.speakstreak.app.audio.SoundEffect
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 
 /**
@@ -161,17 +163,25 @@ fun FrameworkBadgePill(
  *
  * @param contentDescription Screen-reader description for TalkBack.
  * @param testTag Deterministic Compose UI testTag.
+ * @param playTapSound True to trigger SoundEffect.BUTTON_TAP before navigating back.
  * @param onClick Callback invoked when pressed.
  */
 @Composable
 fun CircularBackButton(
     contentDescription: String,
     testTag: String,
+    playTapSound: Boolean = true,
     onClick: () -> Unit,
 ) {
     val ext = SpeakStreakTheme.extendedColors
+    val playSoundEffect = LocalSoundEffectsPlayer.current
     IconButton(
-        onClick = onClick,
+        onClick = {
+            if (playTapSound) {
+                playSoundEffect(SoundEffect.BUTTON_TAP)
+            }
+            onClick()
+        },
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
