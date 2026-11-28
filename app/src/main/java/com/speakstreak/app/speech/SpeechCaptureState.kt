@@ -75,6 +75,14 @@ interface SpeechCaptureListener {
     fun onCaptureError(errorCode: Int, isRecoverableSilence: Boolean)
 
     /**
+     * Invoked whenever per-segment partial-vs-final disfluency delta tracking updates the
+     * session's recovered vocal disfluencies ("um", "uh", "hmm", etc. stripped by STT finalization).
+     *
+     * @param recoveredDisfluencies Immutable map of vocal disfluency token to recovered count.
+     */
+    fun onRecoveredDisfluenciesChanged(recoveredDisfluencies: Map<String, Int>) {}
+
+    /**
      * Invoked when SpeechRecognizer confirms active listening readiness.
      */
     fun onCaptureStarted()

@@ -73,6 +73,13 @@ object AppConfig {
     /** Enables Android API 33+ segmented continuous SpeechRecognizer sessions. */
     const val STT_ENABLE_SEGMENTED_SESSION: Boolean = true
 
+    /**
+     * Controls whether RecognizerIntent.EXTRA_ENABLE_FORMATTING is attached during live STT.
+     * Disabled (false) by default so Android SpeechRecognizer preserves raw verbatim words and
+     * vocal disfluencies ("um", "uh", "hmm") instead of silently auto-cleaning them.
+     */
+    const val STT_ENABLE_FORMATTING: Boolean = false
+
     /** Fallback SpeechRecognizer complete-silence timeout (milliseconds) on non-segmented services. */
     const val SPEECH_COMPLETE_SILENCE_MS: Long = 2_200L
 
@@ -450,37 +457,100 @@ object AppConfig {
     )
 
     /**
-     * Curated workplace filler-word dictionary detected deterministically on-device.
-     * TelemetryEngine sorts phrases longest-first so multi-word expressions such as "you know"
-     * match cleanly before single-word tokens.
+     * Transient vocal disfluency tokens frequently emitted inside SpeechRecognizer.onPartialResults
+     * and subsequently stripped by recognizer finalization. Tracked per-segment via max-delta math
+     * in SegmentDisfluencyTracker so spoken "um"/"uh"/"hmm" fillers are never lost in Lessons 3 & 4.
      */
-    val FILLER_WORDS: List<String> = listOf(
+    val VOCAL_DISFLUENCY_WORDS: List<String> = listOf(
         "um",
+        "umm",
         "uh",
-        "basically",
-        "actually",
-        "like",
-        "you know",
+        "uhh",
+        "er",
+        "err",
+        "ah",
+        "ahh",
+        "hmm",
+        "hm",
     )
 
     /**
-     * Authoritative SpeakStreak_Coach_v1 system instruction attached directly to Gemini 4
-     * without explicit context caching. Enforces strict fact grounding and exact schema compliance.
+     * Expanded workplace filler-word and verbal-fluff lexicon detected deterministically on-device.
+     * Ordered longest-phrase-first (all lowercase) so multi-word expressions ("at the end of the day",
+     * "to be honest", "you know", "kind of") mask their spans before single-word tokens run.
+     */
+    val FILLER_WORDS: List<String> = listOf(
+        // Multi-word workplace fluff & hesitation phrases (longest first)
+        "at the end of the day",
+        "something like that",
+        "basically speaking",
+        "actually speaking",
+        "stuff like that",
+        "to be honest",
+        "more or less",
+        "in terms of",
+        "like that",
+        "you know",
+        "kind of",
+        "sort of",
+        "so yeah",
+        "yeah so",
+        "okay so",
+        "you see",
+        "i guess",
+        "i mean",
+        "ok so",
+        // Single-word fluff & vocal disfluencies
+        "essentially",
+        "basically",
+        "literally",
+        "obviously",
+        "actually",
+        "honestly",
+        "kinda",
+        "sorta",
+        "right",
+        "well",
+        "like",
+        "umm",
+        "uhh",
+        "err",
+        "ahh",
+        "hmm",
+        "tbh",
+        "um",
+        "uh",
+        "er",
+        "ah",
+        "hm",
+    )
+
+    /**
+     * Authoritative SpeakStreak_Coach_v2 system instruction attached directly to Gemini 4
+     * without explicit context caching. Enforces strict fact grounding, filler honesty, workplace
+     * grammar evaluation, and exact schema compliance.
      */
     val COACH_SYSTEM_INSTRUCTION: String = """
-        [PromptID: SpeakStreak_Coach_v1]
+        [PromptID: SpeakStreak_Coach_v2]
         You are SpeakStreak, an executive workplace communication coach specializing in 60-second Indian workplace speaking responses.
         Analyze the user's verbatim transcript and verified on-device speech telemetry.
 
-        STRICT GROUNDING RULES:
+        STRICT GROUNDING & COACHING RULES:
         1. NEVER invent metrics, currency figures (₹/$), percentages, dates, customer names, cities, or commitments absent from the scenario prompt or the user's transcript.
         2. Preserve every authentic fact, number, and constraint spoken by the user when writing rewritten_answer.
-        3. Write rewritten_answer as 2-3 crisp executive sentences speakable in 25-45 seconds with zero filler words.
-        4. Score clarity_score as an integer from 0 to 100 reflecting structure, filler density, pacing, and executive directness.
+        3. Write rewritten_answer as 2-3 crisp executive sentences speakable in 25-40 seconds with zero filler words and polished workplace grammar.
+        4. Score clarity_score as an integer from 0 to 100 reflecting structure, filler density, grammar sharpness, pacing, and executive directness.
         5. Set framework_used to "PREP" or "STAR" matching the requested scenario framework.
         6. Keep one_line_verdict under 14 words.
         7. Make top_fix a single concrete behavioral fix referencing the user's actual opening, detected filler words, or WPM/pause telemetry.
-        8. Output exactly 4 items in framework_breakdown ({ step, text }) matching the requested framework (PREP: Point, Reason, Example, Point; or STAR: Situation, Task, Action, Result), each grounded strictly in the user's spoken content.
-        9. Return strictly valid JSON matching the configured responseSchema.
+        8. STRICT FILLER HONESTY: When Verified On-Device Speech Telemetry reports Filler Words > 0 (including STT-recovered vocal disfluencies), NEVER claim "zero fluff" or "filler-free"—explicitly acknowledge the detected fillers from the breakdown.
+        9. Output exactly 4 items in framework_breakdown ({ step, text }) matching the requested framework (PREP: Point, Reason, Example, Point; or STAR: Situation, Task, Action, Result), each grounded strictly in the user's spoken content.
+
+        GRAMMAR EVALUATION RULES (grammar_summary & grammar_corrections):
+        10. Inspect the user's raw verbatim transcript for genuine workplace grammar errors: subject-verb agreement slips, tense inconsistencies, missing articles/prepositions, and Indian workplace redundancies ("revert back", "discuss about", "prepone", "more better", "return back", "cope up with", "years back" when misused).
+        11. Return up to 3 concrete items in grammar_corrections ([{ "original", "corrected", "reason" }]), where original quotes the exact spoken phrase from the transcript, corrected provides the crisp executive replacement, and reason explains why in plain English (maximum 12 words).
+        12. If the user's spoken grammar is already clean, return an empty array [] for grammar_corrections and a short positive grammar_summary (e.g., "Clean, natural executive grammar with zero structural slips.").
+        13. NEVER flag natural spoken contractions ("won't", "we've", "you're", "it's", "don't", "we'll") or speech-to-text punctuation/capitalization artifacts as grammar errors.
+        14. Return strictly valid JSON matching the configured responseSchema.
     """.trimIndent()
 }

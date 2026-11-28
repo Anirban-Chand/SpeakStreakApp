@@ -64,15 +64,27 @@ Every workplace course pairs **two distinct, borderless 1.3x upper-body corporat
 
 ---
 
-## 5. Dual Light & Dark Palette & Preserved Zero-Burn Backend
-- **Dark Theme**: Canvas `#131F24`, Card `#1B2B32`, Elevated `#223640`, Border/Lip `#2B3E47`, Text `#FFFFFF`, Muted `#8CA0AB`.
-- **Light Theme**: Canvas `#FFFFFF`, Card `#F7F7F7`, Elevated `#EFEFEF`, Border/Lip `#E5E5E5`, Text `#3C3C3C`, Muted `#777777`.
-- **Brand Accents**: Feather Green `#58CC02` (lip `#46A302` / `#58A700`), Sky Blue `#1CB0F6` (`#1899D6`), Streak Orange `#FF9600` (`#D67E00`), Coral Red `#FF4B4B` (`#EA2B2B`), Crown Gold `#FFC800` (`#D9A600`), Mastery Purple `#CE82FF` (`#A559D9`).
-- **Preserved Backend Guardrails**: `AppCheckInitializer.kt` (first in `MainActivity.onCreate()`), `SpeechCaptureManager.kt` + `SpeechModelHelper.kt` (`en-IN` API 33+ segmented STT + domain biasing + RMS pause tracking), `CharacterVoicePlayer.kt` (auto-stopped before mic capture), `TelemetryEngine.kt` (`125–155` target WPM + whole-word filler breakdown), and `GeminiCoachClient.kt` (`gemini-4-hydrogen`, `ThinkingLevel.LOW`, zero sampling overrides).
+## 5. Verbatim Live Filler Recovery & Structured Workplace Grammar Coaching
+- **Verbatim STT & Transient Vocal Disfluency Recovery (`AppConfig.STT_ENABLE_FORMATTING = false` + `SegmentDisfluencyTracker`)**:
+  - Disables `RecognizerIntent.EXTRA_ENABLE_FORMATTING` by default so Android's recognizer preserves raw spoken words instead of auto-cleaning filler habits.
+  - `SegmentDisfluencyTracker` inside `SpeechCaptureManager` tracks the per-segment maximum count of each `VOCAL_DISFLUENCY_WORDS` token (`um`, `umm`, `uh`, `uhh`, `er`, `err`, `ah`, `ahh`, `hmm`, `hm`) seen across `onPartialResults` (never summing repeated partial updates) and adds `max(0, segmentPeakCount - finalizedSegmentCount)` into session-level `recoveredDisfluencies` on segment finalization, merging them into live `DrillRecorderScreen` badges and final `TelemetryEngine.analyze(..., extraDetectedFillers)` for both Lesson 3 (`VOICE_DRILL`) and Lesson 4 (`BOSS_ROLEPLAY`).
+- **40-Entry Filler/Fluff Lexicon & Contraction-Safe Normalization (`TelemetryEngine.kt`)**:
+  - Matches 19 multi-word fluff phrases (`"at the end of the day"`, `"to be honest"`, `"stuff like that"`, `"something like that"`, `"actually speaking"`, `"basically speaking"`, `"in terms of"`, `"more or less"`, `"you know"`, `"i mean"`, `"kind of"`, `"sort of"`, `"so yeah"`, `"yeah so"`, `"okay so"`, `"ok so"`, `"you see"`, `"i guess"`, `"like that"`) longest-first before 21 single-word fillers (`"basically"`, `"actually"`, `"literally"`, `"honestly"`, `"obviously"`, `"essentially"`, `"like"`, `"kinda"`, `"sorta"`, `"tbh"`, `"um"`, `"umm"`, `"uh"`, `"uhh"`, `"er"`, `"err"`, `"ah"`, `"ahh"`, `"hmm"`, `"hm"`, `"right"`, `"well"`), masking matched spans and preserving contractions (`"won't"`, `"we've"`, `"you're"`) and hyphenated compounds (`"like-minded"`).
+- **Gemini 4 Structured Grammar Check (`SpeakStreak_Coach_v2` + `CoachingResultScreen.kt`)**:
+  - Extends `CoachingSchemaFactory` with `grammar_summary` and `grammar_corrections` (`[{ original, corrected, reason }]`, up to 3 concrete workplace grammar fixes covering agreement/tense slips, missing prepositions/articles, and Indian workplace redundancies like `"revert back"`, `"discuss about"`, `"prepone"`, `"more better"`, `"return back"`, `"cope up with"` while ignoring natural spoken contractions).
+  - Renders a Duolingo-styled **Grammar Check** `Duo3DCard` showing Coral Red (`#FF4B4B`) strikethrough `original` → Feather Green (`#58CC02`) bold `corrected` + concise muted `reason` (or a `"Grammar looks sharp — no fixes needed!"` green pill when clean), alongside an accurate Fillers telemetry tile listing top detected filler words whenever `fillerCount > 0`.
 
 ---
 
-## 6. Modular MVVM File Tree (`com.speakstreak.app` + `com.example.MainActivity`)
+## 6. Dual Light & Dark Palette & Preserved Zero-Burn Backend
+- **Dark Theme**: Canvas `#131F24`, Card `#1B2B32`, Elevated `#223640`, Border/Lip `#2B3E47`, Text `#FFFFFF`, Muted `#8CA0AB`.
+- **Light Theme**: Canvas `#FFFFFF`, Card `#F7F7F7`, Elevated `#EFEFEF`, Border/Lip `#E5E5E5`, Text `#3C3C3C`, Muted `#777777`.
+- **Brand Accents**: Feather Green `#58CC02` (lip `#46A302` / `#58A700`), Sky Blue `#1CB0F6` (`#1899D6`), Streak Orange `#FF9600` (`#D67E00`), Coral Red `#FF4B4B` (`#EA2B2B`), Crown Gold `#FFC800` (`#D9A600`), Mastery Purple `#CE82FF` (`#A559D9`).
+- **Preserved Backend Guardrails**: `AppCheckInitializer.kt` (first in `MainActivity.onCreate()`), `SpeechCaptureManager.kt` + `SpeechModelHelper.kt` (`en-IN` API 33+ segmented STT + domain biasing + disfluency delta recovery + RMS pause tracking), `CharacterVoicePlayer.kt` (auto-stopped before mic capture), `TelemetryEngine.kt` (`125–155` target WPM + expanded filler breakdown), and `GeminiCoachClient.kt` (`gemini-4-hydrogen`, `ThinkingLevel.LOW`, zero sampling overrides).
+
+---
+
+## 7. Modular MVVM File Tree (`com.speakstreak.app` + `com.example.MainActivity`)
 
 ```text
 app/src/main/java/
@@ -80,7 +92,7 @@ app/src/main/java/
 │   └── MainActivity.kt                         # configureAppCheck(this, intent) first -> reactive SpeakStreakTheme -> SpeakStreakNavHost
 └── com/speakstreak/app/
     ├── config/
-    │   └── AppConfig.kt                        # Gemini 4, API 33+ STT, Duolingo Light/Dark hexes, XP, spring/Bezier timings, 6-persona hexes
+    │   └── AppConfig.kt                        # Gemini 4 (SpeakStreak_Coach_v2), API 33+ verbatim STT, 40-item FILLER_WORDS, VOCAL_DISFLUENCY_WORDS, UI tokens
     ├── logging/
     │   └── SpeakStreakLogger.kt                # Log.i("SpeakStreak", ...) logFunctionCall & logGenAiCall with sanitization
     ├── firebase/
@@ -91,7 +103,7 @@ app/src/main/java/
     │   ├── Lesson.kt                           # LessonType, MultipleChoiceOption, WordChipItem, DomainUnitMeta (Mentor + Challenger), Lesson
     │   ├── DrillPrompt.kt                      # Scenario + framework + messy sampleTranscript/sampleDurationSeconds/sampleLongestPauseMs
     │   ├── SpeechTelemetry.kt                  # WPM, PaceStatus, fillerCount, fillerCountsByWord, FillerOccurrence spans, longestPauseMs
-    │   └── CoachingResult.kt                   # Clarity score (0-100), verdict, topFix, rewrittenTranscript, frameworkSteps
+    │   └── CoachingResult.kt                   # Clarity score (0-100), verdict, topFix, rewrittenTranscript, frameworkSteps, GrammarCorrection
     ├── data/
     │   ├── PromptCatalog.kt                    # 6 core Indian workplace DrillPrompts
     │   ├── LessonCatalog.kt                    # 24 gamified path lessons + non-repeating Mentor/Challenger pairs + Boss Roleplay prompts
@@ -102,16 +114,16 @@ app/src/main/java/
     │   ├── PcmSoundSynthesizer.kt                  # Procedural 16-bit 44.1kHz mono PCM musical synthesizer + 44-byte WAV encoder
     │   └── SoundEffectsManager.kt                  # SoundPool (USAGE_GAME/SONIFICATION) preloader + persisted Sound On/Off toggle
     ├── speech/
-    │   ├── SpeechCaptureState.kt                   # Finite SpeechCaptureState enum & SpeechCaptureListener
+    │   ├── SpeechCaptureState.kt                   # Finite SpeechCaptureState enum & SpeechCaptureListener (with onRecoveredDisfluenciesChanged)
     │   ├── SpeechModelHelper.kt                    # API 33+ en-IN on-device recognition support & download helper
-    │   ├── SpeechCaptureManager.kt                 # Main-thread API 33+ segmented SpeechRecognizer, domain biasing, RmsPauseTracker
+    │   ├── SpeechCaptureManager.kt                 # Main-thread API 33+ segmented SpeechRecognizer, SegmentDisfluencyTracker, RmsPauseTracker
     │   └── CharacterVoicePlayer.kt                 # Gender-matched en-IN Android TextToSpeech wrapper (USAGE_MEDIA/SPEECH + cold-start queue)
     ├── telemetry/
-    │   └── TelemetryEngine.kt                      # Pure on-device WPM, filler-word breakdown, and pause classification
+    │   └── TelemetryEngine.kt                      # Pure on-device WPM, contraction-safe normalized filler breakdown + extraDetectedFillers merge
     ├── ai/
-    │   ├── CoachingSchemaFactory.kt                # Gemini 4 Schema.obj(...) + GenerationConfig (ThinkingLevel.LOW, no temperature/topP/topK)
-    │   ├── CoachingResultParser.kt                 # Direct org.json.JSONObject parser clamping clarity_score to 0-100
-    │   └── GeminiCoachClient.kt                    # Firebase.ai(backend = GenerativeBackend.googleAI()) coaching client
+    │   ├── CoachingSchemaFactory.kt                # Gemini 4 Schema.obj(...) + grammar_summary/grammar_corrections + GenerationConfig (ThinkingLevel.LOW)
+    │   ├── CoachingResultParser.kt                 # Direct org.json.JSONObject parser for CoachingResult & up to 3 GrammarCorrections
+    │   └── GeminiCoachClient.kt                    # Firebase.ai(backend = GenerativeBackend.googleAI()) coaching client (SpeakStreak_Coach_v2)
     └── ui/
         ├── theme/
         │   ├── Color.kt                            # Duolingo Dark (#131F24) & Light (#FFFFFF) + brand & 3D lip colors
@@ -125,7 +137,7 @@ app/src/main/java/
         │   ├── CharacterDialogueBubble.kt          # Borderless 1.3x avatar + comic speech bubble + en-IN speaker button
         │   └── DomainTopBar.kt                     # Left Domain Switcher pill + sheet; Right Streak, XP, 🔊/🔇 Sound & ☀️/🌙 Theme toggles
         ├── state/
-        │   └── SpeakStreakUiState.kt           # Single immutable SpeakStreakUiState + sealed CoachingUiState
+        │   └── SpeakStreakUiState.kt           # Single immutable SpeakStreakUiState (with live recoveredDisfluencies) + sealed CoachingUiState
         ├── viewmodel/
         │   └── SpeakStreakViewModel.kt         # Central MVVM orchestrator for theme, 4-lesson path, TTS, STT, telemetry & Gemini 4
         └── screens/
@@ -133,6 +145,6 @@ app/src/main/java/
             ├── HomePathScreen.kt               # DomainTopBar + Unit Header + cubic Bezier S-curve 4-node path + Mentor & Challenger mascots
             ├── InteractiveSkillLessonScreen.kt # Lesson 1 (Sharp Opener) & Lesson 2 (Cut the Fluff) + slide-up check banners
             ├── DrillRecorderScreen.kt          # InteractiveCharacterStage + 60s tabular ring + 3D spring mic + Try Sample Speech
-            ├── CoachingResultScreen.kt         # XP/Crown celebration + InteractiveCharacterStage reactions + Clarity ring + Before/After
+            ├── CoachingResultScreen.kt         # XP/Crown celebration + InteractiveCharacterStage + Clarity ring + Grammar Check + Before/After
             └── SpeakStreakNavHost.kt           # 4-route Navigation Compose graph with horizontal slide + fade transitions
 ```

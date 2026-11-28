@@ -164,6 +164,16 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 }
             }
 
+            override fun onRecoveredDisfluenciesChanged(recoveredDisfluencies: Map<String, Int>) {
+                _uiState.update { current ->
+                    if (current.isSampleSpeechEnabled) {
+                        current
+                    } else {
+                        current.copy(recoveredDisfluencies = recoveredDisfluencies)
+                    }
+                }
+            }
+
             override fun onCaptureError(errorCode: Int, isRecoverableSilence: Boolean) {
                 SpeakStreakLogger.logFunctionCall(
                     fn = "SpeakStreakViewModel.onCaptureError",
@@ -175,6 +185,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 if (isRecoverableSilence) {
                     _uiState.update { current ->
                         current.copy(
+                            partialTranscript = "",
                             captureState = if (current.isRecording) {
                                 SpeechCaptureState.LISTENING
                             } else {
@@ -311,6 +322,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         )
         characterVoicePlayer.stop()
         stopCaptureSession(targetState = SpeechCaptureState.READY)
+        speechCaptureManager.resetSessionTelemetry()
         progressStore.setActiveDomain(track)
 
         _uiState.update { current ->
@@ -329,6 +341,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 isSampleSpeechEnabled = false,
                 committedTranscript = "",
                 partialTranscript = "",
+                recoveredDisfluencies = emptyMap(),
                 elapsedSeconds = 0,
                 remainingSeconds = AppConfig.DRILL_DURATION_SECONDS,
                 measuredLongestPauseMs = null,
@@ -354,6 +367,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         )
         characterVoicePlayer.stop()
         stopCaptureSession(targetState = SpeechCaptureState.READY)
+        speechCaptureManager.resetSessionTelemetry()
         soundEffectsManager.play(SoundEffect.LESSON_START)
         val resolvedPrompt = lesson.drillPrompt ?: PromptCatalog.getPromptForTrack(lesson.track)
 
@@ -374,6 +388,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 captureState = SpeechCaptureState.READY,
                 committedTranscript = "",
                 partialTranscript = "",
+                recoveredDisfluencies = emptyMap(),
                 isSampleSpeechEnabled = false,
                 measuredLongestPauseMs = null,
                 transcriptErrorMessage = null,
@@ -569,6 +584,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         )
         characterVoicePlayer.stop()
         stopCaptureSession(targetState = SpeechCaptureState.READY)
+        speechCaptureManager.resetSessionTelemetry()
         _uiState.update { current ->
             current.copy(
                 remainingSeconds = AppConfig.DRILL_DURATION_SECONDS,
@@ -577,6 +593,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 captureState = SpeechCaptureState.READY,
                 committedTranscript = "",
                 partialTranscript = "",
+                recoveredDisfluencies = emptyMap(),
                 isSampleSpeechEnabled = false,
                 measuredLongestPauseMs = null,
                 transcriptErrorMessage = null,
@@ -626,8 +643,13 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             return
         }
 
+        var shouldResetSession = false
         _uiState.update { current ->
             val restartingCompletedDrill = current.remainingSeconds <= 0
+            shouldResetSession = restartingCompletedDrill ||
+                current.isSampleSpeechEnabled ||
+                (current.committedTranscript.isBlank() && current.elapsedSeconds == 0)
+
             val resetRemaining = if (restartingCompletedDrill) {
                 AppConfig.DRILL_DURATION_SECONDS
             } else {
@@ -644,12 +666,14 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             } else {
                 current.measuredLongestPauseMs
             }
+            val resetRecovered = if (shouldResetSession) emptyMap() else current.recoveredDisfluencies
 
             current.copy(
                 remainingSeconds = resetRemaining,
                 elapsedSeconds = resetElapsed,
                 committedTranscript = clearedText,
                 partialTranscript = "",
+                recoveredDisfluencies = resetRecovered,
                 isSampleSpeechEnabled = false,
                 measuredLongestPauseMs = resetPause,
                 transcriptErrorMessage = null,
@@ -666,7 +690,10 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 delay(AppConfig.MIC_START_SOUND_DELAY_MS)
             }
             if (_uiState.value.isRecording) {
-                speechCaptureManager.startCapture(track = activeTrack)
+                speechCaptureManager.startCapture(
+                    track = activeTrack,
+                    resetAccumulatedSession = shouldResetSession,
+                )
             }
         }
     }
@@ -710,10 +737,14 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             fn = "SpeakStreakViewModel.onTranscriptEdited",
             params = mapOf("charLength" to updatedText.length),
         )
+        if (updatedText.isBlank()) {
+            speechCaptureManager.resetSessionTelemetry()
+        }
         _uiState.update { current ->
             current.copy(
                 committedTranscript = updatedText,
                 partialTranscript = "",
+                recoveredDisfluencies = if (updatedText.isBlank()) emptyMap() else current.recoveredDisfluencies,
                 transcriptErrorMessage = null,
             )
         }
@@ -737,6 +768,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         stopCaptureSession(
             targetState = if (enabled) SpeechCaptureState.PAUSED else SpeechCaptureState.READY,
         )
+        speechCaptureManager.resetSessionTelemetry()
         _uiState.update { current ->
             if (enabled) {
                 val sampleDuration = current.activePrompt.sampleDurationSeconds
@@ -745,6 +777,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                     isSampleSpeechEnabled = true,
                     committedTranscript = current.activePrompt.sampleTranscript,
                     partialTranscript = "",
+                    recoveredDisfluencies = emptyMap(),
                     elapsedSeconds = sampleDuration,
                     remainingSeconds = sampleRemaining,
                     measuredLongestPauseMs = current.activePrompt.sampleLongestPauseMs,
@@ -756,6 +789,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                     isSampleSpeechEnabled = false,
                     committedTranscript = "",
                     partialTranscript = "",
+                    recoveredDisfluencies = emptyMap(),
                     elapsedSeconds = 0,
                     remainingSeconds = AppConfig.DRILL_DURATION_SECONDS,
                     measuredLongestPauseMs = null,
@@ -768,6 +802,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
 
     /**
      * Guards against blank/insufficient transcripts, computes deterministic local SpeechTelemetry
+     * (merging STT-recovered vocal disfluencies for both Lesson 3 Voice Drill and Lesson 4 Boss Roleplay)
      * via TelemetryEngine.analyze(...), and dispatches GeminiCoachClient.coach(...).
      *
      * @return True when coaching evaluation launched cleanly; false if guarded due to blank/short text.
@@ -781,16 +816,24 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         val snapshot = _uiState.value
         val finalTranscript = snapshot.displayTranscript.trim()
         val wordCount = TelemetryEngine.countWords(finalTranscript)
+        val managerRecovered = speechCaptureManager.getRecoveredDisfluencies()
+        val effectiveRecoveredFillers = if (snapshot.isSampleSpeechEnabled) {
+            emptyMap()
+        } else {
+            mergeMaxCounts(snapshot.recoveredDisfluencies, managerRecovered)
+        }
 
         SpeakStreakLogger.logFunctionCall(
             fn = "SpeakStreakViewModel.requestGeminiCoaching",
             params = mapOf(
                 "track" to snapshot.selectedTrack.name,
                 "lessonId" to snapshot.activeLesson.id,
+                "lessonType" to snapshot.activeLesson.type.name,
                 "charLength" to finalTranscript.length,
                 "wordCount" to wordCount,
                 "elapsedSeconds" to snapshot.elapsedSeconds,
                 "isSampleSpeech" to snapshot.isSampleSpeechEnabled,
+                "recoveredDisfluencies" to effectiveRecoveredFillers.values.sum(),
             ),
         )
 
@@ -813,6 +856,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             isSampleSpeech = snapshot.isSampleSpeechEnabled,
             sampleDurationSeconds = snapshot.activePrompt.sampleDurationSeconds,
             sampleLongestPauseMs = snapshot.activePrompt.sampleLongestPauseMs,
+            extraDetectedFillers = effectiveRecoveredFillers,
         )
 
         launchCoachingEvaluation(
@@ -971,6 +1015,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         micStartJob = null
         val trackerPauseMs = speechCaptureManager.getLongestMeasuredPauseMs().takeIf { it > 0L }
         speechCaptureManager.stopCapture()
+        val trackerRecovered = speechCaptureManager.getRecoveredDisfluencies()
         _uiState.update { current ->
             val mergedPause = when {
                 current.measuredLongestPauseMs != null && trackerPauseMs != null ->
@@ -978,14 +1023,41 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 current.measuredLongestPauseMs != null -> current.measuredLongestPauseMs
                 else -> trackerPauseMs
             }
+            val mergedRecovered = if (current.isSampleSpeechEnabled) {
+                emptyMap()
+            } else {
+                mergeMaxCounts(current.recoveredDisfluencies, trackerRecovered)
+            }
             current.copy(
                 committedTranscript = current.displayTranscript.trim(),
                 partialTranscript = "",
+                recoveredDisfluencies = mergedRecovered,
                 measuredLongestPauseMs = mergedPause,
                 isRecording = false,
                 captureState = targetState,
             )
         }
+    }
+
+    /**
+     * Merges two disfluency count maps taking the per-word maximum so synchronous/asynchronous
+     * Main-thread callbacks never drop or double-count recovered disfluencies.
+     *
+     * @param first Map from SpeakStreakUiState.
+     * @param second Map from SpeechCaptureManager.
+     * @return Combined immutable map.
+     */
+    private fun mergeMaxCounts(
+        first: Map<String, Int>,
+        second: Map<String, Int>,
+    ): Map<String, Int> {
+        if (first.isEmpty()) return second
+        if (second.isEmpty()) return first
+        val merged = LinkedHashMap<String, Int>(first)
+        for ((word, count) in second) {
+            merged[word] = max(merged[word] ?: 0, count)
+        }
+        return merged
     }
 
     /**

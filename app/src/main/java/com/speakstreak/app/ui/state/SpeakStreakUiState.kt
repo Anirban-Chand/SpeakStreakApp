@@ -87,6 +87,7 @@ data class SpeakStreakUiState(
     val speechModelState: SpeechModelState = SpeechModelState.Ready,
     val committedTranscript: String = "",
     val partialTranscript: String = "",
+    val recoveredDisfluencies: Map<String, Int> = emptyMap(),
     val isSampleSpeechEnabled: Boolean = false,
     val measuredLongestPauseMs: Long? = null,
     val transcriptErrorMessage: String? = null,
@@ -104,9 +105,9 @@ data class SpeakStreakUiState(
     val wordCount: Int
         get() = TelemetryEngine.countWords(displayTranscript)
 
-    /** Deterministic on-device live filler count rendered beside the word counter. */
+    /** Deterministic on-device live filler count (transcript matches + STT-recovered vocal disfluencies). */
     val liveFillerCount: Int
-        get() = TelemetryEngine.detectFillers(displayTranscript).size
+        get() = TelemetryEngine.countLiveFillers(displayTranscript, recoveredDisfluencies)
 
     /** True once enough non-blank words exist to request grounded Gemini 4 coaching. */
     val canRequestCoaching: Boolean

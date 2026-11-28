@@ -90,10 +90,17 @@
     <string name="telemetry_wpm_rushing">Rushing</string>
     <string name="telemetry_fillers_label">Fillers</string>
     <string name="telemetry_fillers_clean">Zero Fluff</string>
+    <string name="telemetry_fillers_single_format">1 filler</string>
+    <string name="telemetry_fillers_plural_format">%1$d fillers</string>
     <string name="filler_breakdown_chip_format">\"%1$s\" ×%2$d</string>
     <string name="telemetry_pause_label">Max Pause</string>
     <string name="telemetry_pause_steady">Steady</string>
     <string name="telemetry_pause_long">Long gap</string>
+    <string name="grammar_check_title">Grammar Check</string>
+    <string name="grammar_badge_clean">Sharp</string>
+    <string name="grammar_badge_single_fix">1 Fix</string>
+    <string name="grammar_badge_plural_fixes_format">%1$d Fixes</string>
+    <string name="grammar_clean_pill_text">Grammar looks sharp — no fixes needed!</string>
     <string name="before_after_title">Before vs. After</string>
     <string name="executive_polish_badge">Gemini 4 Polish</string>
     <string name="before_take_label">BEFORE (YOUR TAKE)</string>
@@ -102,7 +109,7 @@
     <string name="cta_back_to_path">CONTINUE PATH</string>
     <string name="cta_retry_drill">PRACTICE AGAIN</string>
     <string name="coaching_loading_title">Grading your 60s delivery...</string>
-    <string name="coaching_loading_subtitle">Gemini 4 is scoring clarity, executive framing, and phrasing strictly from your spoken facts.</string>
+    <string name="coaching_loading_subtitle">Gemini 4 is scoring clarity, executive framing, grammar, and phrasing strictly from your spoken facts.</string>
     <string name="coaching_error_title">Coaching Connection Snag</string>
     <string name="cta_retry_coaching">RETRY COACHING</string>
     <string name="error_empty_response">Gemini returned an empty coaching response. Please retry.</string>

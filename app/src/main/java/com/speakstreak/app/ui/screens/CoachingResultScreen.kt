@@ -49,8 +49,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Spellcheck
 import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -72,6 +74,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -81,6 +85,7 @@ import com.speakstreak.app.model.CoachCharacter
 import com.speakstreak.app.model.CoachingResult
 import com.speakstreak.app.model.FillerOccurrence
 import com.speakstreak.app.model.FrameworkStepFeedback
+import com.speakstreak.app.model.GrammarCorrection
 import com.speakstreak.app.model.Lesson
 import com.speakstreak.app.model.PaceStatus
 import com.speakstreak.app.model.SpeechTelemetry
@@ -387,14 +392,20 @@ private fun CoachingSuccessContent(
     // 5. Local Speech Telemetry Row + Per-Word Filler Chips
     TelemetryBadgesSection(telemetry = state.telemetry)
 
-    // 6. Before (Filler Highlights) vs. After (Grounded Rewrite)
+    // 6. Structured Workplace Grammar Check Card (Original -> Corrected + Reason)
+    GrammarCheckCard(
+        grammarSummary = state.result.grammarSummary,
+        grammarCorrections = state.result.grammarCorrections,
+    )
+
+    // 7. Before (Filler Highlights) vs. After (Grounded Rewrite)
     BeforeVsAfterCard(
         originalTranscript = state.originalTranscript,
         fillerOccurrences = state.telemetry.fillerOccurrences,
         rewrittenTranscript = state.result.rewrittenTranscript,
     )
 
-    // 7. 4-Step PREP / STAR Breakdown
+    // 8. 4-Step PREP / STAR Breakdown
     FrameworkBreakdownSection(
         frameworkName = state.result.frameworkName,
         steps = state.result.frameworkSteps,
@@ -605,10 +616,18 @@ private fun TelemetryBadgesSection(telemetry: SpeechTelemetry) {
     }
 
     val fillerColor = if (telemetry.fillerCount == 0) ext.featherGreen else ext.coralRed
+    val topDetectedFillers = telemetry.fillerCountsByWord.keys
+        .take(2)
+        .joinToString(", ")
+        .ifBlank { telemetry.topFillerWord.orEmpty() }
     val fillerSub = if (telemetry.fillerCount == 0) {
         stringResource(R.string.telemetry_fillers_clean)
+    } else if (topDetectedFillers.isNotBlank()) {
+        topDetectedFillers
+    } else if (telemetry.fillerCount == 1) {
+        stringResource(R.string.telemetry_fillers_single_format)
     } else {
-        "\"${telemetry.topFillerWord}\""
+        stringResource(R.string.telemetry_fillers_plural_format, telemetry.fillerCount)
     }
 
     val pauseColor = if (telemetry.isPauseSteady) ext.featherGreen else ext.streakOrange
@@ -635,7 +654,9 @@ private fun TelemetryBadgesSection(telemetry: SpeechTelemetry) {
                 value = telemetry.fillerCount.toString(),
                 subLabel = fillerSub,
                 accentColor = fillerColor,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("telemetry_fillers_tile"),
             )
             TelemetryStatTile(
                 label = stringResource(R.string.telemetry_pause_label),
@@ -719,7 +740,164 @@ private fun TelemetryStatTile(
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = accentColor,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+/**
+ * Duolingo-styled workplace Grammar Check card rendering grammarSummary plus either up to 3
+ * strikethrough-coral -> bold-green corrections with concise reasons, or a clean green checkmark
+ * pill when no fixes are needed. Supports both Light and Dark themes seamlessly.
+ *
+ * @param grammarSummary Single-sentence executive grammar takeaway from Gemini 4.
+ * @param grammarCorrections Up to 3 concrete GrammarCorrection items.
+ */
+@Composable
+private fun GrammarCheckCard(
+    grammarSummary: String,
+    grammarCorrections: List<GrammarCorrection>,
+) {
+    val ext = SpeakStreakTheme.extendedColors
+    val isClean = grammarCorrections.isEmpty()
+    val badgeColor = if (isClean) ext.featherGreen else ext.skyBlue
+    val badgeLabel = when {
+        isClean -> stringResource(R.string.grammar_badge_clean)
+        grammarCorrections.size == 1 -> stringResource(R.string.grammar_badge_single_fix)
+        else -> stringResource(R.string.grammar_badge_plural_fixes_format, grammarCorrections.size)
+    }
+
+    Duo3DCard(
+        containerColor = ext.cardFace,
+        borderColor = ext.cardLip,
+        modifier = Modifier.testTag("grammar_check_card"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Spellcheck,
+                    contentDescription = null,
+                    tint = badgeColor,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = stringResource(R.string.grammar_check_title),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(badgeColor.copy(alpha = 0.16f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = badgeLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = badgeColor,
+                )
+            }
+        }
+
+        if (grammarSummary.isNotBlank()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = grammarSummary,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (isClean) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(ext.featherGreen.copy(alpha = 0.14f))
+                    .border(
+                        width = 1.5.dp,
+                        color = ext.featherGreen.copy(alpha = 0.50f),
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    tint = ext.featherGreen,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = stringResource(R.string.grammar_clean_pill_text),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    color = ext.featherGreen,
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                grammarCorrections.forEach { correction ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(ext.surfaceElevated)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = buildAnnotatedString {
+                                withStyle(
+                                    SpanStyle(
+                                        color = ext.coralRed,
+                                        fontWeight = FontWeight.SemiBold,
+                                        textDecoration = TextDecoration.LineThrough,
+                                    ),
+                                ) {
+                                    append(correction.original)
+                                }
+                                withStyle(
+                                    SpanStyle(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                ) {
+                                    append("  →  ")
+                                }
+                                withStyle(
+                                    SpanStyle(
+                                        color = ext.featherGreen,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    ),
+                                ) {
+                                    append(correction.corrected)
+                                }
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        if (correction.reason.isNotBlank()) {
+                            Text(
+                                text = correction.reason,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

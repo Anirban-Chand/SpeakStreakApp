@@ -9,15 +9,17 @@
  *    ThinkingLevel.MINIMAL or thinkingBudget).
  * 2. Completely omits temperature, topP, and topK from GenerationConfig so Gemini 4 uses its
  *    calibrated native reasoning sampler.
- * 3. Sets responseMimeType = "application/json" and attaches the exact SpeakStreak coaching
- *    schema:
+ * 3. Sets responseMimeType = "application/json" and attaches the exact SpeakStreak_Coach_v2
+ *    coaching + grammar schema:
  *    {
  *      clarity_score: INTEGER,
  *      framework_used: STRING ("PREP"|"STAR"),
  *      one_line_verdict: STRING,
  *      top_fix: STRING,
  *      rewritten_answer: STRING,
- *      framework_breakdown: ARRAY[{ step: STRING, text: STRING }]
+ *      framework_breakdown: ARRAY[{ step: STRING, text: STRING }],
+ *      grammar_summary: STRING,
+ *      grammar_corrections: ARRAY[{ original: STRING, corrected: STRING, reason: STRING }]
  *    }
  *
  * Primary Use Cases:
@@ -41,11 +43,12 @@ import com.speakstreak.app.logging.SpeakStreakLogger
 object CoachingSchemaFactory {
 
     /**
-     * Constructs the Firebase AI Logic Schema.obj(...) matching SpeakStreak's exact 6-field
-     * Gemini 4 JSON coaching contract.
+     * Constructs the Firebase AI Logic Schema.obj(...) matching SpeakStreak_Coach_v2's 8-field
+     * Gemini 4 JSON coaching and workplace grammar contract.
      *
      * @return Strict Schema enforcing clarity_score, framework_used ("PREP"|"STAR"),
-     * one_line_verdict, top_fix, rewritten_answer, and framework_breakdown ([{ step, text }]).
+     * one_line_verdict, top_fix, rewritten_answer, framework_breakdown ([{ step, text }]),
+     * grammar_summary, and grammar_corrections ([{ original, corrected, reason }]).
      */
     fun createCoachingSchema(): Schema {
         SpeakStreakLogger.logFunctionCall(fn = "CoachingSchemaFactory.createCoachingSchema")
@@ -79,6 +82,25 @@ object CoachingSchemaFactory {
                         ),
                     ),
                     description = "Ordered 4-step breakdown matching the PREP or STAR framework.",
+                ),
+                "grammar_summary" to Schema.string(
+                    description = "Concise 1-sentence takeaway evaluating the speaker's workplace grammar.",
+                ),
+                "grammar_corrections" to Schema.array(
+                    items = Schema.obj(
+                        properties = mapOf(
+                            "original" to Schema.string(
+                                description = "Exact grammatically flawed or redundant phrase spoken in the user's transcript.",
+                            ),
+                            "corrected" to Schema.string(
+                                description = "Crisp grammatically correct workplace replacement phrase.",
+                            ),
+                            "reason" to Schema.string(
+                                description = "Plain-English explanation of why the fix sharpens workplace grammar (max 12 words).",
+                            ),
+                        ),
+                    ),
+                    description = "Up to 3 concrete workplace grammar corrections, or empty array [] if spoken grammar is already clean.",
                 ),
             ),
         )
@@ -126,7 +148,7 @@ object CoachingSchemaFactory {
             "contextCaching" to "NONE",
             "responseMimeType" to "application/json",
             "timeoutMs" to AppConfig.COACHING_TIMEOUT_MS,
-            "responseSchema" to "clarity_score,framework_used,one_line_verdict,top_fix,rewritten_answer,framework_breakdown[{step,text}]",
+            "responseSchema" to "clarity_score,framework_used,one_line_verdict,top_fix,rewritten_answer,framework_breakdown[{step,text}],grammar_summary,grammar_corrections[{original,corrected,reason}]",
         )
     }
 }

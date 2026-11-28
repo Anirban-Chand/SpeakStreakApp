@@ -1,5 +1,5 @@
 /*
- * Feature: Structured Coaching JSON Parser (CoachingResultParser)
+ * Feature: Structured Coaching & Grammar JSON Parser (CoachingResultParser)
  *
  * Detailed Overview:
  * Deserializes raw schema-enforced JSON responses returned by Gemini 4 via Firebase AI Logic
@@ -8,7 +8,9 @@
  * 1. Clamping clarity_score strictly to 0..100.
  * 2. Validating framework_used ("PREP" | "STAR"), one_line_verdict, top_fix, rewritten_answer,
  *    and framework_breakdown ([{ step, text }]).
- * 3. Aligning each framework_breakdown step badge ("P/R/E/P" or "S/T/A/R") and title cleanly
+ * 3. Parsing grammar_summary and up to 3 validated grammar_corrections ([{ original, corrected,
+ *    reason }]) with safe empty defaults when spoken grammar is already clean.
+ * 4. Aligning each framework_breakdown step badge ("P/R/E/P" or "S/T/A/R") and title cleanly
  *    for CoachingResultScreen rendering.
  *
  * Primary Use Cases:
@@ -22,6 +24,7 @@ import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.model.CoachingResult
 import com.speakstreak.app.model.DrillPrompt
 import com.speakstreak.app.model.FrameworkStepFeedback
+import com.speakstreak.app.model.GrammarCorrection
 import com.speakstreak.app.model.SpeakingFramework
 import org.json.JSONObject
 
@@ -32,7 +35,7 @@ object CoachingResultParser {
 
     /**
      * Parses a raw JSON payload produced by GeminiCoachClient into a validated CoachingResult,
-     * clamping clarity_score to 0..100.
+     * clamping clarity_score to 0..100 and extracting up to 3 concrete GrammarCorrections.
      *
      * @param rawJson Valid JSON text emitted under responseMimeType="application/json".
      * @param drillPrompt Active DrillPrompt supplying fallback PREP/STAR step alignment.
@@ -104,6 +107,17 @@ object CoachingResultParser {
             throw IllegalStateException("Structured coaching JSON contained no valid framework_breakdown entries.")
         }
 
+        val grammarCorrections = parseGrammarCorrections(json)
+        val rawGrammarSummary = json.optString("grammar_summary").trim()
+        val resolvedGrammarSummary = rawGrammarSummary.ifBlank {
+            if (grammarCorrections.isEmpty()) {
+                "Clean, natural executive grammar with zero structural slips."
+            } else {
+                val noun = if (grammarCorrections.size == 1) "phrase" else "phrases"
+                "Tighten ${grammarCorrections.size} spoken $noun for sharper workplace grammar."
+            }
+        }
+
         return CoachingResult(
             clarityScore = clarityScore,
             strengthTag = deriveStrengthTag(clarityScore),
@@ -112,7 +126,41 @@ object CoachingResultParser {
             rewrittenTranscript = rewrittenAnswer,
             frameworkName = resolvedFramework.displayName,
             frameworkSteps = parsedSteps.take(4),
+            grammarSummary = resolvedGrammarSummary,
+            grammarCorrections = grammarCorrections,
         )
+    }
+
+    /**
+     * Parses up to 3 validated GrammarCorrection items from json.optJSONArray("grammar_corrections"),
+     * ignoring malformed or no-op entries where original equals corrected.
+     *
+     * @param json Root coaching JSONObject.
+     * @return Validated list of 0..3 GrammarCorrection items.
+     */
+    private fun parseGrammarCorrections(json: JSONObject): List<GrammarCorrection> {
+        val array = json.optJSONArray("grammar_corrections") ?: return emptyList()
+        val parsed = mutableListOf<GrammarCorrection>()
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            val original = item.optString("original").trim()
+            val corrected = item.optString("corrected").trim()
+            val reason = item.optString("reason").trim()
+            if (
+                original.isNotBlank() &&
+                corrected.isNotBlank() &&
+                !original.equals(corrected, ignoreCase = true)
+            ) {
+                parsed.add(
+                    GrammarCorrection(
+                        original = original,
+                        corrected = corrected,
+                        reason = reason.ifBlank { "Sharper workplace phrasing." },
+                    ),
+                )
+            }
+        }
+        return parsed.take(3)
     }
 
     /**
@@ -158,8 +206,8 @@ object CoachingResultParser {
     }
 
     /**
-     * Derives a concise 2-word UI badge tag from the clamped 0..100 clarity_score so the Stitch
-     * Hero Split Card displays a grounded score tier without adding extra fields to responseSchema.
+     * Derives a concise 2-word UI badge tag from the clamped 0..100 clarity_score so the
+     * Hero Clarity Card displays a grounded score tier without adding extra fields to responseSchema.
      *
      * @param clarityScore Clamped clarity score in 0..100.
      * @return Grounded 2-word clarity tier tag.

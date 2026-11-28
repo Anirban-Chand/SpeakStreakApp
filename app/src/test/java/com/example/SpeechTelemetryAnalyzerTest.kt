@@ -39,6 +39,7 @@ import com.speakstreak.app.model.LessonType
 import com.speakstreak.app.model.PaceStatus
 import com.speakstreak.app.speech.CharacterVoicePlayer
 import com.speakstreak.app.speech.RmsPauseTracker
+import com.speakstreak.app.speech.SegmentDisfluencyTracker
 import com.speakstreak.app.speech.SpeechCaptureManager
 import com.speakstreak.app.speech.SpeechModelHelper
 import com.speakstreak.app.speech.VoiceCandidateDescriptor
@@ -279,6 +280,61 @@ class SpeechTelemetryAnalyzerTest {
     }
 
     /**
+     * Verifies expanded multi-word fluff phrases, punctuation normalization with contractions
+     * ("won't", "we've", "you're"), non-false-positive words ("likely", "dislike", "like-minded"),
+     * and SegmentDisfluencyTracker partial-to-final delta recovery without double-counting.
+     */
+    @Test
+    fun `expanded filler lexicon contractions and stt segment disfluency recovery work without double counting`() {
+        assertFalse(AppConfig.STT_ENABLE_FORMATTING)
+        assertTrue(AppConfig.VOCAL_DISFLUENCY_WORDS.containsAll(listOf("um", "umm", "uh", "uhh", "hmm", "hm")))
+
+        val trickySpeech =
+            "At the end of the day, we've shipped quickly and won't likely dislike like-minded teams—to be honest, you're kind of ready, hmm, right?"
+        val normalized = TelemetryEngine.normalizeForFillerAnalysis(trickySpeech)
+        assertTrue(normalized.contains("we've"))
+        assertTrue(normalized.contains("won't"))
+        assertTrue(normalized.contains("you're"))
+        assertTrue(normalized.contains("like-minded"))
+
+        val tracker = SegmentDisfluencyTracker()
+        // Partial updates within Segment 1: repeated "um" across partials must take MAX (=2), never sum!
+        tracker.onPartialHypothesis("um we")
+        tracker.onPartialHypothesis("um we um")
+        val liveDuringDrop = tracker.onPartialHypothesis("we discussed about the renewal")
+        assertEquals(2, liveDuringDrop["um"])
+
+        // Segment 1 finalizes with 1 "um" kept and 1 "um" stripped -> recovered delta = max(0, 2 - 1) = 1
+        val afterSeg1 = tracker.onSegmentFinalized("Um, we discussed about the renewal.")
+        assertEquals(1, afterSeg1["um"])
+
+        // Segment 2 has "uhh" and "hmm" in partials, both stripped in finalized segment
+        tracker.onPartialHypothesis("uhh hmm we will revert back")
+        val afterSeg2 = tracker.onSegmentFinalized("We will revert back by Friday.")
+        assertEquals(1, afterSeg2["um"])
+        assertEquals(1, afterSeg2["uhh"])
+        assertEquals(1, afterSeg2["hmm"])
+
+        val telemetry = TelemetryEngine.analyze(
+            transcript = trickySpeech,
+            elapsedSeconds = 14,
+            measuredLongestPauseMs = 1_200L,
+            extraDetectedFillers = afterSeg2,
+        )
+        // Transcript fillers: "at the end of the day" (1), "to be honest" (1), "kind of" (1), "hmm" (1), "right" (1) = 5
+        // Extra recovered fillers: "um" (1), "uhh" (1), "hmm" (+1 -> total 2) = 3 -> Total = 8, "like" = 0!
+        assertNull("likely/dislike/like-minded must never match 'like'", telemetry.fillerCountsByWord["like"])
+        assertEquals(1, telemetry.fillerCountsByWord["at the end of the day"])
+        assertEquals(1, telemetry.fillerCountsByWord["to be honest"])
+        assertEquals(1, telemetry.fillerCountsByWord["kind of"])
+        assertEquals(2, telemetry.fillerCountsByWord["hmm"])
+        assertEquals(1, telemetry.fillerCountsByWord["um"])
+        assertEquals(1, telemetry.fillerCountsByWord["uhh"])
+        assertEquals(1, telemetry.fillerCountsByWord["right"])
+        assertEquals(8, telemetry.fillerCount)
+    }
+
+    /**
      * Verifies pace classification flags RUSHING at or above AppConfig.RUSHING_WPM_THRESHOLD (170).
      */
     @Test
@@ -423,11 +479,13 @@ class SpeechTelemetryAnalyzerTest {
      * completely omits temperature/topP/topK, and exposes AppConfig.COACH_SYSTEM_INSTRUCTION.
      */
     @Test
-    fun `gemini 4 generation config enforces thinking level low and omits sampling params`() {
+    fun `gemini 4 generation config enforces thinking level low omits sampling params and parses grammar schema`() {
         assertEquals(ThinkingLevel.LOW, AppConfig.DEFAULT_THINKING_LEVEL)
-        assertTrue(AppConfig.COACH_SYSTEM_INSTRUCTION.contains("SpeakStreak_Coach_v1"))
+        assertTrue(AppConfig.COACH_SYSTEM_INSTRUCTION.contains("SpeakStreak_Coach_v2"))
         assertTrue(AppConfig.COACH_SYSTEM_INSTRUCTION.contains("clarity_score"))
         assertTrue(AppConfig.COACH_SYSTEM_INSTRUCTION.contains("rewritten_answer"))
+        assertTrue(AppConfig.COACH_SYSTEM_INSTRUCTION.contains("grammar_corrections"))
+        assertTrue(AppConfig.COACH_SYSTEM_INSTRUCTION.contains("revert back"))
 
         val config = CoachingSchemaFactory.createGenerationConfig()
         assertNotNull(config)
@@ -445,6 +503,11 @@ class SpeechTelemetryAnalyzerTest {
         assertNotNull(schemaField.get(config))
         assertNotNull(thinkingField.get(config))
 
+        val auditMap = CoachingSchemaFactory.buildAuditConfigMap()
+        val schemaAudit = auditMap["responseSchema"].toString()
+        assertTrue(schemaAudit.contains("grammar_summary"))
+        assertTrue(schemaAudit.contains("grammar_corrections"))
+
         val salesPrompt = PromptCatalog.getPromptForTrack(CareerTrack.SALES)
         val telemetry = TelemetryEngine.analyze(
             transcript = salesPrompt.sampleTranscript,
@@ -460,6 +523,8 @@ class SpeechTelemetryAnalyzerTest {
         )
         assertTrue(groundedPrompt.contains("clarity_score"))
         assertTrue(groundedPrompt.contains("framework_breakdown"))
+        assertTrue(groundedPrompt.contains("grammar_corrections"))
+        assertTrue(groundedPrompt.contains("Do NOT claim 'zero fluff'"))
     }
 
     /**
