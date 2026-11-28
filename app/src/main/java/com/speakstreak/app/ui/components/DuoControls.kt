@@ -78,8 +78,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.speakstreak.app.audio.LocalSoundEffectsPlayer
-import com.speakstreak.app.audio.SoundEffect
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.model.Lesson
 import com.speakstreak.app.model.LessonType
@@ -128,7 +126,6 @@ private data class DuoButtonPalette(
  * @param modifier Compose Modifier (include testTag and width rules).
  * @param style Color variant from DuoButtonStyle.
  * @param enabled Whether the button accepts taps; renders flat muted disabled styling when false.
- * @param playTapSound True to play SoundEffect.BUTTON_TAP automatically; false when the caller plays a dedicated chime.
  * @param contentPadding Inner padding around button label/icon content.
  * @param content RowScope composable content (icons + bold uppercase label).
  */
@@ -138,12 +135,10 @@ fun Duo3DButton(
     modifier: Modifier = Modifier,
     style: DuoButtonStyle = DuoButtonStyle.GREEN,
     enabled: Boolean = true,
-    playTapSound: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = 22.dp, vertical = 14.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
     val ext = SpeakStreakTheme.extendedColors
-    val playSoundEffect = LocalSoundEffectsPlayer.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -168,12 +163,7 @@ fun Duo3DButton(
                 indication = null,
                 enabled = enabled,
                 role = Role.Button,
-                onClick = {
-                    if (playTapSound) {
-                        playSoundEffect(SoundEffect.BUTTON_TAP)
-                    }
-                    onClick()
-                },
+                onClick = onClick,
             ),
     ) {
         if (enabled) {

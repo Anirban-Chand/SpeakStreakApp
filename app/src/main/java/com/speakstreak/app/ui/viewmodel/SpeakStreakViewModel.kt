@@ -245,7 +245,6 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             fn = "SpeakStreakViewModel.toggleTheme",
             params = mapOf("isDarkTheme" to nextDark),
         )
-        soundEffectsManager.play(SoundEffect.BUTTON_TAP)
         progressStore.setDarkTheme(nextDark)
         _uiState.update { current ->
             current.copy(isDarkTheme = nextDark)
@@ -310,7 +309,6 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             fn = "SpeakStreakViewModel.selectTrack",
             params = mapOf("track" to track.name),
         )
-        soundEffectsManager.play(SoundEffect.BUTTON_TAP)
         characterVoicePlayer.stop()
         stopCaptureSession(targetState = SpeechCaptureState.READY)
         progressStore.setActiveDomain(track)
@@ -427,7 +425,6 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             params = mapOf("optionId" to optionId),
         )
         if (_uiState.value.skillCheckSubmitted) return
-        soundEffectsManager.play(SoundEffect.BUTTON_TAP)
         _uiState.update { current ->
             current.copy(selectedOptionId = optionId)
         }
@@ -444,7 +441,6 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             params = mapOf("chipIndex" to chipIndex),
         )
         if (_uiState.value.skillCheckSubmitted) return
-        soundEffectsManager.play(SoundEffect.BUTTON_TAP)
         _uiState.update { current ->
             val nextSet = if (chipIndex in current.struckChipIndices) {
                 current.struckChipIndices - chipIndex
@@ -738,7 +734,6 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 "lessonId" to _uiState.value.activeLesson.id,
             ),
         )
-        soundEffectsManager.play(SoundEffect.BUTTON_TAP)
         stopCaptureSession(
             targetState = if (enabled) SpeechCaptureState.PAUSED else SpeechCaptureState.READY,
         )

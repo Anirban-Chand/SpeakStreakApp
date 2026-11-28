@@ -49,15 +49,14 @@ Every workplace course pairs **two distinct, borderless 1.3x upper-body corporat
 ## 4. Zero-Asset Duolingo Sound Design & Gender-Matched `en-IN` Character Voices
 
 ### Procedural 16-Bit 44.1kHz PCM Musical Sound Engine (`SoundEffect.kt` + `PcmSoundSynthesizer.kt` + `SoundEffectsManager.kt`)
-- **Zero External Audio Assets & Zero Harsh DTMF Beeps**: Synthesizes warm, musical 16-bit signed mono 44.1kHz PCM waveforms (fundamental sine + soft 2x/3x harmonic shimmer + click-free raised-cosine attack + exponential decay) wrapped in standard 44-byte `RIFF`/`WAVE` headers inside `context.cacheDir/speakstreak_sfx_v1`:
-  - `BUTTON_TAP`: `55ms` crisp soft tactile pop (`680Hz → 420Hz`) across `Duo3DButton`, word chips, option cards, domain switcher, back buttons, and toggles.
+- **Zero External Audio Assets, Zero Generic Button Clicks & Zero Harsh DTMF Beeps**: Synthesizes 6 warm, musical 16-bit signed mono 44.1kHz PCM waveforms (fundamental sine + soft 2x/3x harmonic shimmer + click-free raised-cosine attack + exponential decay) wrapped in standard 44-byte `RIFF`/`WAVE` headers inside `context.cacheDir/speakstreak_sfx_v1`:
   - `MIC_START`: `85ms` clean rising two-note blip (`C5 523.25Hz → G5 783.99Hz`) with a `120ms` (`MIC_START_SOUND_DELAY_MS`) pre-capture guard so `SpeechRecognizer` never self-records the UI blip.
   - `MIC_STOP`: `85ms` soft falling two-note blip (`G5 → C5`).
   - `ANSWER_CORRECT`: `220ms` bright rising major triad chime (`C5 → E5 → G5`).
   - `ANSWER_WRONG`: `200ms` soft muted descending two-note boop (`310Hz → 230Hz`).
   - `LESSON_START`: `260ms` energetic upbeat 3-note arpeggio (`C5 → E5 → G5`).
   - `LESSON_COMPLETE`: `520ms` celebratory 4-note C-major fanfare chord (`C5 → E5 → G5 → C6`).
-- **Low-Latency `SoundPool` & Persisted Top-Bar Mute Toggle**: `SoundEffectsManager` preloads all 7 clips on `Dispatchers.IO` (`USAGE_GAME`, `CONTENT_TYPE_SONIFICATION`, `maxStreams = 4`), persists `is_sound_enabled` (default `true`) in `SharedPreferences` toggled via the `DomainTopBar` speaker icon (`sound_toggle_button`), and releases native memory in `ViewModel.onCleared()`.
+- **Low-Latency `SoundPool` & Persisted Top-Bar Mute Toggle**: `SoundEffectsManager` preloads all 6 clips on `Dispatchers.IO` (`USAGE_GAME`, `CONTENT_TYPE_SONIFICATION`, `maxStreams = 4`), persists `is_sound_enabled` (default `true`) in `SharedPreferences` toggled via the `DomainTopBar` speaker icon (`sound_toggle_button`), and releases native memory in `ViewModel.onCleared()`.
 
 ### Android 13+ Package Visibility & Gender-Matched Character Voices (`AndroidManifest.xml` + `CharacterVoicePlayer.kt`)
 - **Samsung S24 Ultra / API 33+ TTS Binding**: Declares `<intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>` inside `<queries>` in `AndroidManifest.xml` and binds `AudioAttributes(USAGE_MEDIA, CONTENT_TYPE_SPEECH)` so character speech works reliably even when the ringer is on vibrate.
@@ -99,7 +98,7 @@ app/src/main/java/
     │   ├── StreakStore.kt                      # SharedPreferences calendar-day streak (ISO YYYY-MM-DD)
     │   └── ProgressStore.kt                    # SharedPreferences completedLessonIds, totalXp, activeDomain, and isDarkTheme
     ├── audio/
-    │   ├── SoundEffect.kt                          # 7 semantic Duolingo UI sound effects + default gain & cache filename
+    │   ├── SoundEffect.kt                          # 6 semantic Duolingo chimes/blips/fanfares + default gain & cache filename
     │   ├── PcmSoundSynthesizer.kt                  # Procedural 16-bit 44.1kHz mono PCM musical synthesizer + 44-byte WAV encoder
     │   └── SoundEffectsManager.kt                  # SoundPool (USAGE_GAME/SONIFICATION) preloader + persisted Sound On/Off toggle
     ├── speech/
@@ -119,7 +118,7 @@ app/src/main/java/
         │   ├── Type.kt                             # Bundled Nunito ExtraBold/Bold/SemiBold/Normal Typography
         │   └── SpeakStreakTheme.kt                 # Reactive Material 3 Light/Dark ColorScheme + SpeakStreakExtendedColors
         ├── components/
-        │   ├── DuoControls.kt                      # MediumBouncy Duo3DButton (+ BUTTON_TAP), Duo3DCard, and DuoLessonNode
+        │   ├── DuoControls.kt                      # MediumBouncy Duo3DButton, Duo3DCard, and DuoLessonNode (float START pill + pulsing halo)
         │   ├── LessonPathConnector.kt              # Smooth cubic Bezier S-curve Canvas connector + animated #58CC02 fill
         │   ├── CharacterAvatar.kt                  # Borderless 1.3x corporate vector illustrations + blink + 8 articulated arm poses
         │   ├── InteractiveCharacterStage.kt        # Live waving, ear-listening, lip-synced presenting, chin-thinking & score gesture stage

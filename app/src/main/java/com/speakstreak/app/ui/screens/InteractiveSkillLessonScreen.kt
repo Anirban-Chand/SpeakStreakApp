@@ -461,7 +461,6 @@ private fun SkillLessonBottomBar(
                 Duo3DButton(
                     onClick = onSubmitCheck,
                     enabled = uiState.canSubmitSkillCheck,
-                    playTapSound = false,
                     style = DuoButtonStyle.GREEN,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -550,7 +549,6 @@ private fun SkillLessonBottomBar(
 
                     Duo3DButton(
                         onClick = if (isPass) onContinueAfterPass else onRetryCheck,
-                        playTapSound = !isPass,
                         style = if (isPass) DuoButtonStyle.GREEN else DuoButtonStyle.RED,
                         modifier = Modifier
                             .fillMaxWidth()

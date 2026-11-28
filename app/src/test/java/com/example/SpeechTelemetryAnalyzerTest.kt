@@ -464,16 +464,16 @@ class SpeechTelemetryAnalyzerTest {
 
     /**
      * Verifies PcmSoundSynthesizer generates valid 44-byte RIFF/WAVE headers, 44.1kHz 16-bit mono
-     * PCM waveforms with non-silent musical amplitude for all 7 Duolingo SoundEffects, and caches
+     * PCM waveforms with non-silent musical amplitude for all 6 Duolingo SoundEffects, and caches
      * WAV files atomically on disk.
      */
     @Test
-    fun `pcm sound synthesizer generates valid 44_1khz 16bit wav files for all seven effects`() {
-        assertEquals(7, SoundEffect.entries.size)
+    fun `pcm sound synthesizer generates valid 44_1khz 16bit wav files for all six effects`() {
+        assertEquals(6, SoundEffect.entries.size)
         val tempRoot = Files.createTempDirectory("speakstreak_sfx_test").toFile()
         try {
             val cachedMap = PcmSoundSynthesizer.ensureCachedWavFiles(tempRoot)
-            assertEquals(7, cachedMap.size)
+            assertEquals(6, cachedMap.size)
 
             for (effect in SoundEffect.entries) {
                 val wavFile = requireNotNull(cachedMap[effect])

@@ -13,16 +13,15 @@
  *   for instant SoundPool loading.
  *
  * Synthesized Sound Palette:
- * 1. BUTTON_TAP: 55ms crisp soft tactile pop (smooth sweep 680Hz -> 420Hz).
- * 2. MIC_START: 85ms clean rising two-note blip (C5 523.25Hz -> G5 783.99Hz).
- * 3. MIC_STOP: 85ms clean soft falling two-note blip (G5 783.99Hz -> C5 523.25Hz).
- * 4. ANSWER_CORRECT: 220ms bright rising major triad chime (C5 -> E5 -> G5).
- * 5. ANSWER_WRONG: 200ms soft muted descending two-note boop (310Hz -> 230Hz).
- * 6. LESSON_START: 260ms energetic upbeat 3-note start arpeggio (C5 -> E5 -> G5).
- * 7. LESSON_COMPLETE: 520ms celebratory 4-note C-major fanfare chord (C5 -> E5 -> G5 -> C6).
+ * 1. MIC_START: 85ms clean rising two-note blip (C5 523.25Hz -> G5 783.99Hz).
+ * 2. MIC_STOP: 85ms clean soft falling two-note blip (G5 783.99Hz -> C5 523.25Hz).
+ * 3. ANSWER_CORRECT: 220ms bright rising major triad chime (C5 -> E5 -> G5).
+ * 4. ANSWER_WRONG: 200ms soft muted descending two-note boop (310Hz -> 230Hz).
+ * 5. LESSON_START: 260ms energetic upbeat 3-note start arpeggio (C5 -> E5 -> G5).
+ * 6. LESSON_COMPLETE: 520ms celebratory 4-note C-major fanfare chord (C5 -> E5 -> G5 -> C6).
  *
  * Primary Use Cases:
- * 1. Background SoundPool Preloading: Generates and caches all 7 WAV clips on Dispatchers.IO.
+ * 1. Background SoundPool Preloading: Generates and caches all 6 WAV clips on Dispatchers.IO.
  * 2. Deterministic JVM Unit Testing: Validates RIFF/WAVE headers, durations, and non-silent waveforms.
  */
 package com.speakstreak.app.audio
@@ -76,7 +75,7 @@ object PcmSoundSynthesizer {
     )
 
     /**
-     * Ensures all 7 SoundEffect WAV files exist and are non-empty inside [cacheRootDir],
+     * Ensures all 6 SoundEffect WAV files exist and are non-empty inside [cacheRootDir],
      * generating any missing or invalid clip atomically.
      *
      * @param cacheRootDir Base cache directory (typically context.cacheDir).
@@ -116,16 +115,6 @@ object PcmSoundSynthesizer {
             params = mapOf("effect" to effect.name),
         )
         val samples: ShortArray = when (effect) {
-            SoundEffect.BUTTON_TAP -> synthesizeFrequencySweep(
-                totalDurationMs = 55.0,
-                startFreqHz = 680.0,
-                endFreqHz = 420.0,
-                amplitude = 0.68,
-                attackMs = 3.0,
-                decayTauMs = 17.0,
-                secondHarmonic = 0.18,
-            )
-
             SoundEffect.MIC_START -> renderLayeredTimeline(
                 totalDurationMs = 85.0,
                 tones = listOf(
@@ -320,43 +309,6 @@ object PcmSoundSynthesizer {
         }
 
         return wrapPcmSamplesInWav(samples = samples, sampleRateHz = AppConfig.SFX_SAMPLE_RATE_HZ)
-    }
-
-    /**
-     * Synthesizes a smooth phase-continuous frequency sweep with soft 2nd harmonic and raised-cosine
-     * attack/tail envelope (ideal for Duolingo's crisp tactile pop).
-     */
-    private fun synthesizeFrequencySweep(
-        totalDurationMs: Double,
-        startFreqHz: Double,
-        endFreqHz: Double,
-        amplitude: Double,
-        attackMs: Double,
-        decayTauMs: Double,
-        secondHarmonic: Double,
-    ): ShortArray {
-        val sampleRate = AppConfig.SFX_SAMPLE_RATE_HZ
-        val totalSamples = ((totalDurationMs / 1_000.0) * sampleRate).roundToInt().coerceAtLeast(1)
-        val output = ShortArray(totalSamples)
-        var phase = 0.0
-
-        for (i in 0 until totalSamples) {
-            val tMs = (i.toDouble() / sampleRate) * 1_000.0
-            val progress = (i.toDouble() / totalSamples.toDouble()).coerceIn(0.0, 1.0)
-            val instantFreq = startFreqHz + (endFreqHz - startFreqHz) * progress
-            phase += (2.0 * PI * instantFreq) / sampleRate
-
-            val env = computeSmoothEnvelope(
-                localMs = tMs,
-                durationMs = totalDurationMs,
-                attackMs = attackMs,
-                decayTauMs = decayTauMs,
-            )
-            val rawWave = sin(phase) + (secondHarmonic * sin(2.0 * phase))
-            val normalizedWave = (rawWave / (1.0 + secondHarmonic)) * amplitude * env
-            output[i] = floatToPcm16(normalizedWave)
-        }
-        return output
     }
 
     /**

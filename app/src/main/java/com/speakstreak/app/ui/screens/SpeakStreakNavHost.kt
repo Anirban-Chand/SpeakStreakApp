@@ -23,7 +23,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,7 +30,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.speakstreak.app.audio.LocalSoundEffectsPlayer
 import com.speakstreak.app.audio.SoundEffect
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.logging.SpeakStreakLogger
@@ -67,41 +65,40 @@ fun SpeakStreakNavHost(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val duration = AppConfig.NAV_TRANSITION_DURATION_MS
 
-    CompositionLocalProvider(LocalSoundEffectsPlayer provides viewModel::playSound) {
-        NavHost(
-            navController = navController,
-            startDestination = ROUTE_HOME_PATH,
-            enterTransition = {
-                slideInHorizontally(
-                    initialOffsetX = { fullWidth -> (fullWidth * 0.22f).toInt() },
-                    animationSpec = tween(duration, easing = FastOutSlowInEasing),
-                ) + fadeIn(animationSpec = tween(duration))
-            },
-            exitTransition = {
-                slideOutHorizontally(
-                    targetOffsetX = { fullWidth -> -(fullWidth * 0.14f).toInt() },
-                    animationSpec = tween(duration, easing = FastOutSlowInEasing),
-                ) + fadeOut(animationSpec = tween(duration))
-            },
-            popEnterTransition = {
-                slideInHorizontally(
-                    initialOffsetX = { fullWidth -> -(fullWidth * 0.18f).toInt() },
-                    animationSpec = tween(duration, easing = FastOutSlowInEasing),
-                ) + fadeIn(animationSpec = tween(duration))
-            },
-            popExitTransition = {
-                slideOutHorizontally(
-                    targetOffsetX = { fullWidth -> (fullWidth * 0.22f).toInt() },
-                    animationSpec = tween(duration, easing = FastOutSlowInEasing),
-                ) + fadeOut(animationSpec = tween(duration))
-            },
-        ) {
-            composable(ROUTE_HOME_PATH) {
-                HomePathScreen(
-                    uiState = uiState,
-                    onSelectTrack = viewModel::selectTrack,
-                    onToggleSound = viewModel::toggleSoundEnabled,
-                    onToggleTheme = viewModel::toggleTheme,
+    NavHost(
+        navController = navController,
+        startDestination = ROUTE_HOME_PATH,
+        enterTransition = {
+            slideInHorizontally(
+                initialOffsetX = { fullWidth -> (fullWidth * 0.22f).toInt() },
+                animationSpec = tween(duration, easing = FastOutSlowInEasing),
+            ) + fadeIn(animationSpec = tween(duration))
+        },
+        exitTransition = {
+            slideOutHorizontally(
+                targetOffsetX = { fullWidth -> -(fullWidth * 0.14f).toInt() },
+                animationSpec = tween(duration, easing = FastOutSlowInEasing),
+            ) + fadeOut(animationSpec = tween(duration))
+        },
+        popEnterTransition = {
+            slideInHorizontally(
+                initialOffsetX = { fullWidth -> -(fullWidth * 0.18f).toInt() },
+                animationSpec = tween(duration, easing = FastOutSlowInEasing),
+            ) + fadeIn(animationSpec = tween(duration))
+        },
+        popExitTransition = {
+            slideOutHorizontally(
+                targetOffsetX = { fullWidth -> (fullWidth * 0.22f).toInt() },
+                animationSpec = tween(duration, easing = FastOutSlowInEasing),
+            ) + fadeOut(animationSpec = tween(duration))
+        },
+    ) {
+        composable(ROUTE_HOME_PATH) {
+            HomePathScreen(
+                uiState = uiState,
+                onSelectTrack = viewModel::selectTrack,
+                onToggleSound = viewModel::toggleSoundEnabled,
+                onToggleTheme = viewModel::toggleTheme,
                 onSelectLesson = { lesson ->
                     SpeakStreakLogger.logFunctionCall(
                         fn = "SpeakStreakNavHost.onSelectLesson",
@@ -212,7 +209,6 @@ fun SpeakStreakNavHost(
                 onRetryCoaching = viewModel::retryLastCoachingRequest,
                 onSpeakReaction = viewModel::toggleCharacterVoice,
             )
-        }
         }
     }
 }

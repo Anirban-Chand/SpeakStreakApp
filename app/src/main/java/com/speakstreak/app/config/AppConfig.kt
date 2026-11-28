@@ -115,14 +115,11 @@ object AppConfig {
     /** 16-bit signed little-endian PCM depth for WAV synthesis. */
     const val SFX_BITS_PER_SAMPLE: Int = 16
 
-    /** Maximum concurrent SoundPool streams for overlapping UI taps and chimes. */
+    /** Maximum concurrent SoundPool streams for overlapping musical chimes and fanfares. */
     const val SFX_MAX_STREAMS: Int = 4
 
     /** Default SoundPool playback gain for musical chimes, mic blips, and fanfares. */
     const val SFX_MASTER_VOLUME: Float = 0.72f
-
-    /** Subtle tactile SoundPool playback gain for frequent UI button/chip taps. */
-    const val SFX_BUTTON_TAP_VOLUME: Float = 0.52f
 
     /** Cache subdirectory under context.cacheDir storing procedurally synthesized WAV files. */
     const val SFX_CACHE_SUBDIR: String = "speakstreak_sfx_v1"

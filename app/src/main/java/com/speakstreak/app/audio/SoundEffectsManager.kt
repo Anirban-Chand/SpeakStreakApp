@@ -5,16 +5,14 @@
  * Manages SpeakStreak's Duolingo-style interactive sound effects using Android's low-latency
  * SoundPool configured with AudioAttributes(USAGE_GAME, CONTENT_TYPE_SONIFICATION) and
  * maxStreams = AppConfig.SFX_MAX_STREAMS (4):
- * 1. Background Preloading: Synthesizes and caches all 7 WAV clips once via PcmSoundSynthesizer on
+ * 1. Background Preloading: Synthesizes and caches all 6 WAV clips once via PcmSoundSynthesizer on
  *    Dispatchers.IO, registering SoundPool sample IDs asynchronously without blocking app startup.
  * 2. Persisted Sound On/Off Toggle: Reads and persists AppConfig.PREF_KEY_IS_SOUND_ENABLED (default
  *    true = Sound ON) in SharedPreferences so users can mute/unmute from DomainTopBar anytime.
- * 3. Lifecycle Hygiene & Compose Ergonomics: Exposes LocalSoundEffectsPlayer for crisp tactile tap
- *    feedback across buttons, chips, and sheets, and releases native SoundPool memory in
- *    SpeakStreakViewModel.onCleared().
+ * 3. Lifecycle Hygiene: Releases native SoundPool memory cleanly inside SpeakStreakViewModel.onCleared().
  *
  * Primary Use Cases:
- * 1. Instant Tactile & Gamification Feedback: Zero-lag playback for taps, mic blips, and fanfares.
+ * 1. Instant Gamification & Mic Feedback: Zero-lag playback for mic blips, answer chimes, and fanfares.
  * 2. Top-Bar Speaker Mute/Unmute: Instant reactive mute state persisted across app sessions.
  */
 package com.speakstreak.app.audio
@@ -23,8 +21,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.media.AudioAttributes
 import android.media.SoundPool
-import androidx.compose.runtime.ProvidableCompositionLocal
-import androidx.compose.runtime.staticCompositionLocalOf
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.logging.SpeakStreakLogger
 import kotlinx.coroutines.CoroutineScope
@@ -33,13 +29,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
-
-/**
- * CompositionLocal providing a lightweight callback to trigger SoundEffects from reusable UI controls
- * (such as Duo3DButton, CircularBackButton, DomainTopBar, and word chips) without prop drilling.
- */
-val LocalSoundEffectsPlayer: ProvidableCompositionLocal<(SoundEffect) -> Unit> =
-    staticCompositionLocalOf { {} }
 
 /**
  * Low-latency Android SoundPool manager preloading procedural WAV clips and persisting Sound On/Off state.
@@ -72,7 +61,7 @@ class SoundEffectsManager(context: Context) {
     }
 
     /**
-     * Builds the SoundPool instance and preloads all 7 procedural WAV clips on Dispatchers.IO.
+     * Builds the SoundPool instance and preloads all 6 procedural WAV clips on Dispatchers.IO.
      */
     private fun initializeAndPreload() {
         SpeakStreakLogger.logFunctionCall(
@@ -152,7 +141,6 @@ class SoundEffectsManager(context: Context) {
 
     /**
      * Updates and persists the user's Sound On/Off preference in SharedPreferences.
-     * Plays a crisp confirmation pop when unmuting so the user gets immediate auditory confirmation.
      *
      * @param enabled True to enable sound effects; false to mute.
      */
@@ -165,9 +153,6 @@ class SoundEffectsManager(context: Context) {
         prefs.edit()
             .putBoolean(AppConfig.PREF_KEY_IS_SOUND_ENABLED, enabled)
             .apply()
-        if (enabled) {
-            play(SoundEffect.BUTTON_TAP)
-        }
     }
 
     /**

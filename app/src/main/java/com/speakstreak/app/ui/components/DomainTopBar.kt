@@ -73,8 +73,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.speakstreak.app.audio.LocalSoundEffectsPlayer
-import com.speakstreak.app.audio.SoundEffect
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.data.LessonCatalog
 import com.speakstreak.app.data.ProgressStore
@@ -112,7 +110,6 @@ fun DomainTopBar(
     modifier: Modifier = Modifier,
 ) {
     val ext = SpeakStreakTheme.extendedColors
-    val playSoundEffect = LocalSoundEffectsPlayer.current
     val activeMeta = LessonCatalog.getUnitMeta(selectedTrack)
     var isSheetOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -139,10 +136,7 @@ fun DomainTopBar(
                     .border(width = 2.dp, color = ext.cardLip, shape = RoundedCornerShape(14.dp))
                     .clickable(
                         role = Role.Button,
-                        onClick = {
-                            playSoundEffect(SoundEffect.BUTTON_TAP)
-                            isSheetOpen = true
-                        },
+                        onClick = { isSheetOpen = true },
                     )
                     .padding(horizontal = 11.dp, vertical = 8.dp)
                     .testTag("domain_switcher_pill"),
