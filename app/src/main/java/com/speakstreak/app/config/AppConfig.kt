@@ -246,6 +246,77 @@ object AppConfig {
     const val DUO_BUTTON_LIP_DP: Int = 4
 
     // -------------------------------------------------------------------------
+    // Curved Path, Spring Motion & Interactive Character Stage Constants
+    // -------------------------------------------------------------------------
+
+    /** Height (dp) of each smooth cubic Bezier S-curve connector between lesson rows. */
+    const val PATH_CONNECTOR_HEIGHT_DP: Int = 54
+
+    /** Stroke thickness (dp) of cubic Bezier S-curve path connectors. */
+    const val PATH_CONNECTOR_STROKE_DP: Int = 6
+
+    /** Duration (ms) for smooth Unit Header & path segment progress bar animations. */
+    const val PROGRESS_ANIM_DURATION_MS: Int = 600
+
+    /** Duration (ms) for horizontal slide + fade screen transitions in SpeakStreakNavHost. */
+    const val NAV_TRANSITION_DURATION_MS: Int = 320
+
+    /** Stagger delay (ms) per winding path node when switching workplace domains. */
+    const val STAGGER_ITEM_DELAY_MS: Int = 65
+
+    /** Half-cycle duration (ms) for the active "START" pill gentle vertical float. */
+    const val START_PILL_FLOAT_MS: Int = 950
+
+    /** Half-cycle duration (ms) for the active lesson node soft pulsing halo ring. */
+    const val NODE_HALO_PULSE_MS: Int = 1_150
+
+    /** Full blink loop duration (ms) for periodic natural character eye blinks. */
+    const val AVATAR_BLINK_CYCLE_MS: Int = 3_600
+
+    /** Borderless path mascot render size (dp) scaled 1.3x up (~98.dp) on HomePathScreen. */
+    const val AVATAR_PATH_SIZE_DP: Int = 98
+
+    /** Borderless dialogue bubble avatar render size (dp) scaled 1.3x up (~110.dp) on skill lessons. */
+    const val AVATAR_BUBBLE_SIZE_DP: Int = 110
+
+    /** Borderless interactive stage avatar render size (dp) scaled 1.3x up (~136.dp) on voice & result screens. */
+    const val AVATAR_STAGE_SIZE_DP: Int = 136
+
+    /** Normalized horizontal safe inset fraction inside CharacterAvatar Canvas preventing hand/wave clipping. */
+    const val AVATAR_CANVAS_SAFE_INSET_FRACTION: Float = 0.11f
+
+    /** Readable UI name/pill accent hexes + refined modern corporate blazer/detail hexes for all 6 characters. */
+    const val CHAR_KABIR_PRIMARY_HEX: Long = 0xFF10B981
+    const val CHAR_KABIR_SECONDARY_HEX: Long = 0xFF38BDF8
+    const val CHAR_KABIR_BLAZER_HEX: Long = 0xFF1B365D
+    const val CHAR_KABIR_TIE_HEX: Long = 0xFF0D9488
+
+    const val CHAR_NAINA_PRIMARY_HEX: Long = 0xFFF43F5E
+    const val CHAR_NAINA_SECONDARY_HEX: Long = 0xFFF59E0B
+    const val CHAR_NAINA_BLAZER_HEX: Long = 0xFF7A1F3D
+    const val CHAR_NAINA_BLOUSE_HEX: Long = 0xFFFFF8F1
+
+    const val CHAR_ANANYA_PRIMARY_HEX: Long = 0xFF1CB0F6
+    const val CHAR_ANANYA_SECONDARY_HEX: Long = 0xFFEAB308
+    const val CHAR_ANANYA_BLAZER_HEX: Long = 0xFF1B4D6E
+    const val CHAR_ANANYA_BLOUSE_HEX: Long = 0xFFF0FDFA
+
+    const val CHAR_ROHAN_PRIMARY_HEX: Long = 0xFFF59E0B
+    const val CHAR_ROHAN_SECONDARY_HEX: Long = 0xFF38BDF8
+    const val CHAR_ROHAN_BLAZER_HEX: Long = 0xFF2D3748
+    const val CHAR_ROHAN_TIE_HEX: Long = 0xFFB45309
+
+    const val CHAR_ARJUN_PRIMARY_HEX: Long = 0xFF38BDF8
+    const val CHAR_ARJUN_SECONDARY_HEX: Long = 0xFFFBBF24
+    const val CHAR_ARJUN_BLAZER_HEX: Long = 0xFF164E63
+    const val CHAR_ARJUN_SHIRT_HEX: Long = 0xFFF8FAFC
+
+    const val CHAR_TARA_PRIMARY_HEX: Long = 0xFFC084FC
+    const val CHAR_TARA_SECONDARY_HEX: Long = 0xFF38BDF8
+    const val CHAR_TARA_BLAZER_HEX: Long = 0xFF4A2566
+    const val CHAR_TARA_BLOUSE_HEX: Long = 0xFFF8FAFC
+
+    // -------------------------------------------------------------------------
     // SharedPreferences Persistence Keys (StreakStore & ProgressStore)
     // -------------------------------------------------------------------------
 

@@ -3,24 +3,24 @@
  *
  * Detailed Overview:
  * Implements Lessons 1 and 2 in every CareerTrack's 4-lesson Duolingo path:
- * 1. Lesson 1 — Sharp Opener (+15 XP): Presents a character dialogue bubble (with en-IN speaker
- *    playback) and 3 tactile 3D multiple-choice cards (A, B, C). Learners pick the strongest
- *    PREP/STAR executive opening sentence and tap "CHECK".
+ * 1. Lesson 1 — Sharp Opener (+15 XP): Presents an animated upper-body CharacterDialogueBubble
+ *    (with contextual role title & en-IN speaker playback) and 3 tactile 3D multiple-choice cards.
  * 2. Lesson 2 — Cut the Fluff (+20 XP): Presents a realistic filler-cluttered workplace sentence
- *    broken into tappable 3D word chips ("Um,", "basically", "like", "you know,") plus a live
- *    trimmed-sentence preview box. Learners strike out every weak filler chip and tap "CHECK".
- * 3. Slide-Up Duolingo Feedback Banner: Animates a full-width bottom sheet banner in Feather Green
- *    ("Nice! +XP" + "CONTINUE") on correct answers or Coral Red ("Almost!" + explanation +
- *    "TRY AGAIN") on mistakes.
+ *    broken into tappable 3D word chips plus a live trimmed-sentence preview box.
+ * 3. Smooth Progress & Slide-Up Check Banner: Animates the top lesson bar via animateFloatAsState
+ *    (tween 600ms) and slides up Duolingo's Feather Green ("Nice! +XP") or Coral Red ("Almost!")
+ *    bottom check banner.
  *
  * Primary Use Cases:
- * 1. Bite-Sized Habit Priming: Warms up executive framing and filler awareness in 20 seconds before
- *    Lessons 3 & 4 live voice drills.
+ * 1. Bite-Sized Habit Priming: Warms up executive framing and filler awareness before voice drills.
  * 2. Tactile Gamification: Authentic Duolingo progress bar, 3D chips, and slide-up check banners.
  */
 package com.speakstreak.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -42,7 +42,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -58,6 +57,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,8 +84,8 @@ import com.speakstreak.app.ui.state.SpeakStreakUiState
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 
 /**
- * Renders Lesson 1 (SHARP_OPENER) or Lesson 2 (CUT_THE_FLUFF) with Duolingo's top progress bar,
- * character speech bubble, interactive cards/chips, and slide-up bottom check banner.
+ * Renders Lesson 1 (SHARP_OPENER) or Lesson 2 (CUT_THE_FLUFF) with Duolingo's animated top progress
+ * bar, upper-body character speech bubble, interactive cards/chips, and slide-up check banner.
  *
  * @param uiState Immutable SpeakStreakUiState snapshot.
  * @param onBack Callback returning to HomePathScreen.
@@ -124,17 +124,25 @@ fun InteractiveSkillLessonScreen(
         else -> lesson.characterMood
     }
 
-    val progressFraction = when {
+    val targetProgress = when {
         uiState.skillCheckSubmitted && uiState.skillCheckPassed -> 1.0f
         uiState.canSubmitSkillCheck -> 0.65f
         else -> 0.30f
     }
+    val animatedProgress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = tween(
+            durationMillis = AppConfig.PROGRESS_ANIM_DURATION_MS,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "skill_lesson_progress",
+    )
 
     Scaffold(
         topBar = {
             SkillLessonTopBar(
                 lesson = lesson,
-                progressFraction = progressFraction,
+                progressFraction = animatedProgress,
                 onBack = onBack,
             )
         },
@@ -178,6 +186,7 @@ fun InteractiveSkillLessonScreen(
                     dialogueText = lesson.characterPromptLine,
                     isSpeakingTts = uiState.isCharacterSpeaking,
                     onToggleSpeak = onToggleCharacterVoice,
+                    roleOverride = lesson.characterRoleLabel,
                 )
 
                 when (lesson.type) {
@@ -208,7 +217,7 @@ fun InteractiveSkillLessonScreen(
 }
 
 /**
- * Duolingo lesson header with circular close/back button, thick green progress bar, and XP pill.
+ * Duolingo lesson header with circular close/back button, animated green progress bar, and XP pill.
  *
  * @param lesson Active Lesson metadata.
  * @param progressFraction Animated lesson completion fraction in 0f..1f.
@@ -292,7 +301,7 @@ private fun SharpOpenerOptionsSection(
             Duo3DCard(
                 containerColor = fillColor,
                 borderColor = borderColor,
-                contentPadding = PaddingValues(14.dp),
+                contentPadding = PaddingValues(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(
@@ -308,7 +317,7 @@ private fun SharpOpenerOptionsSection(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(36.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(borderColor.copy(alpha = 0.20f))
                             .border(width = 1.5.dp, color = borderColor, shape = RoundedCornerShape(10.dp)),
@@ -402,7 +411,6 @@ private fun CutTheFluffChipsSection(
             }
         }
 
-        // Live preview card showing the trimmed executive sentence
         Duo3DCard(
             containerColor = ext.surfaceElevated,
             borderColor = ext.cardLip,

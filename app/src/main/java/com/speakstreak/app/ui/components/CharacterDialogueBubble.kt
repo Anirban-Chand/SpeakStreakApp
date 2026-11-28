@@ -1,20 +1,25 @@
 /*
- * Feature: Duolingo Comic Speech Bubble with Indian English TTS Playback (CharacterDialogueBubble)
+ * Feature: Duolingo Comic Speech Bubble with Animated Upper-Body Avatar & en-IN TTS (CharacterDialogueBubble)
  *
  * Detailed Overview:
- * Pairs an expressive CharacterAvatar on the left with a crisp Duolingo-styled rounded speech
- * bubble (2.dp border, pointer tail toward the speaker, persona name/role badge, optional reaction
- * headline, and a 48.dp speaker IconButton) that speaks or stops the character's dialogue line via
- * CharacterVoicePlayer ("en-IN" TextToSpeech).
+ * Pairs an expressive upper-body CharacterAvatar on the left (animating syllable lip-sync and an
+ * open-palm presenting hand gesture while speaking, or a friendly wave/celebration pose otherwise)
+ * with a crisp Duolingo-styled rounded speech bubble (2.dp border, pointer triangle, persona name +
+ * contextual role badge, and an accessible 48.dp speaker IconButton triggering en-IN TTS).
  *
  * Primary Use Cases:
- * 1. Lesson 1 & 2 Skill Prompts: Kabir, Meera, Vikram, or Dr. Ananya introduces the scenario.
- * 2. Lesson 3 & 4 Voice / Boss Prompts: Speaks the 60s workplace scenario aloud on tap.
- * 3. Coaching Result Reaction: Speaks dynamic Clarity Score feedback (<65 skeptical, 65-79 happy,
- *    80+ cheering) right at the top of CoachingResultScreen.
+ * 1. Interactive Skill Lessons (Lessons 1 & 2): Mentor character introduces Sharp Opener & Cut the Fluff.
+ * 2. Reusable Dialogue Prompts: Clean comic bubble layout across Light and Dark themes.
  */
 package com.speakstreak.app.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,20 +54,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.model.CharacterMood
 import com.speakstreak.app.model.CoachCharacter
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 
 /**
- * Renders a Duolingo character + comic speech bubble row with an accessible en-IN speaker button.
+ * Renders a borderless 1.3x upper-body corporate character portrait + comic speech bubble row with an en-IN speaker button.
  *
  * @param character Persona speaking the line.
  * @param mood Facial expression rendered on the avatar.
- * @param dialogueText Spoken/displayed scenario or coaching reaction text.
+ * @param dialogueText Spoken/displayed scenario or coaching text.
  * @param isSpeakingTts True when CharacterVoicePlayer is currently synthesizing speech.
  * @param onToggleSpeak Callback triggered when the speaker/stop button is pressed.
  * @param modifier Compose Modifier applied to the outer Row.
- * @param headlineBadge Optional bold pill headline above the dialogue text (e.g., "Boardroom Ready!").
+ * @param roleOverride Optional domain-contextual role title (defaults to character.roleTitle).
+ * @param headlineBadge Optional bold headline above the dialogue text.
  */
 @Composable
 fun CharacterDialogueBubble(
@@ -71,27 +79,55 @@ fun CharacterDialogueBubble(
     isSpeakingTts: Boolean,
     onToggleSpeak: () -> Unit,
     modifier: Modifier = Modifier,
+    roleOverride: String? = null,
     headlineBadge: String? = null,
 ) {
     val ext = SpeakStreakTheme.extendedColors
     val accentColor = Color(character.accentHex)
-    val bubbleShape = RoundedCornerShape(18.dp)
+    val bubbleShape = RoundedCornerShape(20.dp)
+
+    val infiniteAnim = rememberInfiniteTransition(label = "bubble_avatar_anim")
+    val wavePhase by infiniteAnim.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "bubble_wave_phase",
+    )
+    val mouthSync by infiniteAnim.animateFloat(
+        initialValue = 0.15f,
+        targetValue = 0.90f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 190, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "bubble_mouth_sync",
+    )
+
+    val armPose = when {
+        isSpeakingTts -> CharacterArmPose.SPEAKING_PALM
+        mood == CharacterMood.CHEERING -> CharacterArmPose.CELEBRATE_DOUBLE_UP
+        mood == CharacterMood.SKEPTICAL -> CharacterArmPose.COACHING_NUDGE
+        else -> CharacterArmPose.WAVE
+    }
 
     Row(
         modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         CharacterAvatar(
             character = character,
             mood = mood,
-            size = 68.dp,
-            modifier = Modifier.padding(top = 4.dp),
+            size = AppConfig.AVATAR_BUBBLE_SIZE_DP.dp,
+            armPose = armPose,
+            gestureWave = wavePhase,
+            mouthOpenFraction = if (isSpeakingTts) mouthSync else 0f,
         )
 
-        // Left-pointing comic speech pointer triangle
         Canvas(
             modifier = Modifier
-                .padding(top = 26.dp)
                 .width(10.dp)
                 .height(16.dp),
         ) {
@@ -117,18 +153,14 @@ fun CharacterDialogueBubble(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = character.displayName,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = accentColor,
                     )
                     Text(
-                        text = "· ${character.roleTitle}",
+                        text = roleOverride ?: character.roleTitle,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -142,7 +174,7 @@ fun CharacterDialogueBubble(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .background(ext.skyBlue.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center,
@@ -176,7 +208,7 @@ fun CharacterDialogueBubble(
 
             Text(
                 text = dialogueText,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }

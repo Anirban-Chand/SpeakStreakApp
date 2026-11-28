@@ -1,21 +1,27 @@
 /*
- * Feature: SpeakStreak Duolingo Path Navigation Host (SpeakStreakNavHost)
+ * Feature: SpeakStreak Duolingo Path Navigation Host with Smooth Slide + Fade Transitions (SpeakStreakNavHost)
  *
  * Detailed Overview:
- * Connects SpeakStreak's four Compose destinations using Jetpack Navigation Compose backed by a
- * single shared SpeakStreakViewModel exposing one immutable StateFlow<SpeakStreakUiState>:
- * - ROUTE_HOME_PATH ("home_path"): Duolingo top-bar Domain Switcher + Unit Header + winding 4-node path.
- * - ROUTE_SKILL_LESSON ("skill_lesson"): Lesson 1 (Sharp Opener) & Lesson 2 (Cut the Fluff) interactive checks.
- * - ROUTE_DRILL_RECORDER ("drill_recorder"): Lesson 3 (Voice Drill) & Lesson 4 (Boss Roleplay) 60s STT recorder.
- * - ROUTE_COACHING_RESULT ("coaching_result"): Dynamic character score reaction + Gemini 4 coaching breakdown.
+ * Connects SpeakStreak's four Compose destinations using Jetpack Navigation Compose with smooth
+ * horizontal slide + fade transitions (AppConfig.NAV_TRANSITION_DURATION_MS, FastOutSlowInEasing)
+ * backed by a single shared SpeakStreakViewModel exposing one StateFlow<SpeakStreakUiState>:
+ * - ROUTE_HOME_PATH ("home_path"): Duolingo top-bar Domain Switcher + Unit Header + Bezier 4-node path.
+ * - ROUTE_SKILL_LESSON ("skill_lesson"): Lesson 1 (Sharp Opener) & Lesson 2 (Cut the Fluff).
+ * - ROUTE_DRILL_RECORDER ("drill_recorder"): Lesson 3 (Voice Drill) & Lesson 4 (Boss Roleplay).
+ * - ROUTE_COACHING_RESULT ("coaching_result"): Interactive character stage + Gemini 4 breakdown.
  *
  * Primary Use Cases:
- * 1. Archetype Routing: Routes SHARP_OPENER / CUT_THE_FLUFF nodes to InteractiveSkillLessonScreen
- *    and VOICE_DRILL / BOSS_ROLEPLAY nodes to DrillRecorderScreen.
+ * 1. Smooth Archetype Routing: Horizontal push/pop slide + fade transitions across all screens.
  * 2. Audio Hygiene: Stops CharacterVoicePlayer cleanly whenever popping or advancing routes.
  */
 package com.speakstreak.app.ui.screens
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +30,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.model.LessonType
 import com.speakstreak.app.ui.viewmodel.SpeakStreakViewModel
@@ -41,7 +48,7 @@ const val ROUTE_DRILL_RECORDER = "drill_recorder"
 const val ROUTE_COACHING_RESULT = "coaching_result"
 
 /**
- * Root Navigation Compose host coordinating all 4 Duolingo path screens and shared StateFlow state.
+ * Root Navigation Compose host coordinating all 4 Duolingo path screens with horizontal slide + fade transitions.
  *
  * @param viewModel Shared SpeakStreakViewModel scoped to MainActivity.
  */
@@ -55,10 +62,35 @@ fun SpeakStreakNavHost(
 
     val navController = rememberNavController()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val duration = AppConfig.NAV_TRANSITION_DURATION_MS
 
     NavHost(
         navController = navController,
         startDestination = ROUTE_HOME_PATH,
+        enterTransition = {
+            slideInHorizontally(
+                initialOffsetX = { fullWidth -> (fullWidth * 0.22f).toInt() },
+                animationSpec = tween(duration, easing = FastOutSlowInEasing),
+            ) + fadeIn(animationSpec = tween(duration))
+        },
+        exitTransition = {
+            slideOutHorizontally(
+                targetOffsetX = { fullWidth -> -(fullWidth * 0.14f).toInt() },
+                animationSpec = tween(duration, easing = FastOutSlowInEasing),
+            ) + fadeOut(animationSpec = tween(duration))
+        },
+        popEnterTransition = {
+            slideInHorizontally(
+                initialOffsetX = { fullWidth -> -(fullWidth * 0.18f).toInt() },
+                animationSpec = tween(duration, easing = FastOutSlowInEasing),
+            ) + fadeIn(animationSpec = tween(duration))
+        },
+        popExitTransition = {
+            slideOutHorizontally(
+                targetOffsetX = { fullWidth -> (fullWidth * 0.22f).toInt() },
+                animationSpec = tween(duration, easing = FastOutSlowInEasing),
+            ) + fadeOut(animationSpec = tween(duration))
+        },
     ) {
         composable(ROUTE_HOME_PATH) {
             HomePathScreen(

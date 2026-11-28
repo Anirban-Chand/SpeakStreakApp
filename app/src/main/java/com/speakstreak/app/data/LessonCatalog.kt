@@ -1,23 +1,23 @@
 /*
- * Feature: 24-Lesson Indian Workplace Duolingo Curriculum Catalog (LessonCatalog)
+ * Feature: 24-Lesson Indian Workplace Curriculum with Non-Repeating Character Pairs (LessonCatalog)
  *
  * Detailed Overview:
  * Supplies the complete 6-domain × 4-lesson gamified workplace curriculum across Sales, HR,
- * Finance, Healthcare, Ops, and Tech. Every domain unit includes:
- * - DomainUnitMeta: Vibrant Duolingo unit header color + 3D lip, domain badge emoji, title, and
- *   lead CoachCharacter.
- * - Lesson 1 (Sharp Opener, +15 XP): 3-option multiple choice contrasting filler-heavy hedging
- *   against crisp PREP/STAR headlines.
- * - Lesson 2 (Cut the Fluff, +20 XP): Interactive word-chip sentence cleanup where learners tap
- *   every filler chip ("Um,", "basically", "actually", "like,", "you know,") to leave pure signal.
- * - Lesson 3 (Character Voice Drill, +35 XP): Reuses PromptCatalog.getPromptForTrack(track) for
- *   the 60s Indian English STT + Gemini 4 speaking drill with full "Try Sample Speech" support.
- * - Lesson 4 (Boss Roleplay, +50 XP + Unit Crown): High-stakes executive escalation with its own
- *   grounded DrillPrompt, messy sampleTranscript, sampleDurationSeconds, and sampleLongestPauseMs.
+ * Finance, Healthcare, Ops, and Tech. Enforces strict non-repeating Mentor + Challenger pairs on
+ * every domain path:
+ * - Sales: Kabir (Growth Sales Lead) & Naina (Sharp Enterprise Buyer)
+ * - HR: Ananya (People Partner) & Kabir (Hiring Manager)
+ * - Finance: Rohan (FP&A Director) & Naina (Skeptical CFO)
+ * - Healthcare: Ananya (Clinical Coach) & Rohan (Hospital Ops Lead)
+ * - Ops: Arjun (Operations Lead) & Tara (Incident Escalation Head)
+ * - Tech: Tara (Staff Architect) & Arjun (Product Stakeholder)
+ *
+ * Lessons 1..3 are hosted by the domain's Mentor, while Lesson 4 (Boss Roleplay +50 XP + Unit Crown)
+ * pits the learner against the domain's distinct Challenger character.
  *
  * Primary Use Cases:
- * 1. HomePathScreen Winding Path: Renders Unit Header banner + 4 circular 3D lesson nodes.
- * 2. Top-Bar Domain Switcher Sheet: Lists all 6 domains with unit titles, icons, and progress.
+ * 1. HomePathScreen Winding Path: Renders Unit Header banner + 4 nodes + 2 distinct path mascots.
+ * 2. Top-Bar Domain Switcher Sheet: Lists all 6 courses with unit titles, icons, and progress.
  * 3. Skill & Voice Drills: Feeds InteractiveSkillLessonScreen and DrillRecorderScreen.
  */
 package com.speakstreak.app.data
@@ -45,61 +45,67 @@ object LessonCatalog {
             track = CareerTrack.SALES,
             unitNumber = 1,
             unitTitle = "Defend Renewal ROI",
-            tagline = "Handle Mumbai enterprise pricing pushback with crisp PREP framing.",
+            tagline = "Coach with Kabir & win over Mumbai enterprise buyer Naina using PREP.",
             bannerColorHex = AppConfig.DUO_FEATHER_GREEN_HEX,
             bannerLipHex = AppConfig.DUO_GREEN_LIP_DARK_HEX,
             flagEmoji = "💼",
             leadCharacter = CoachCharacter.KABIR,
+            challengerCharacter = CoachCharacter.NAINA,
         ),
         CareerTrack.HR to DomainUnitMeta(
             track = CareerTrack.HR,
             unitNumber = 2,
             unitTitle = "De-escalate Hiring Delays",
-            tagline = "Calm Pune leadership escalations with accountable STAR timelines.",
+            tagline = "Practice calm STAR updates with Ananya & align hiring manager Kabir.",
             bannerColorHex = AppConfig.DUO_SKY_BLUE_HEX,
             bannerLipHex = AppConfig.DUO_SKY_BLUE_LIP_HEX,
             flagEmoji = "🤝",
-            leadCharacter = CoachCharacter.DR_ANANYA,
+            leadCharacter = CoachCharacter.ANANYA,
+            challengerCharacter = CoachCharacter.KABIR,
         ),
         CareerTrack.FINANCE to DomainUnitMeta(
             track = CareerTrack.FINANCE,
             unitNumber = 3,
             unitTitle = "Justify Budget Variance",
-            tagline = "Answer skeptical CFO questions on Bengaluru cloud spend in 60s.",
+            tagline = "Sharpen variance defense with Rohan before facing skeptical CFO Naina.",
             bannerColorHex = AppConfig.DUO_STREAK_ORANGE_HEX,
             bannerLipHex = AppConfig.DUO_STREAK_ORANGE_LIP_HEX,
             flagEmoji = "📊",
-            leadCharacter = CoachCharacter.VIKRAM,
+            leadCharacter = CoachCharacter.ROHAN,
+            challengerCharacter = CoachCharacter.NAINA,
         ),
         CareerTrack.HEALTHCARE to DomainUnitMeta(
             track = CareerTrack.HEALTHCARE,
             unitNumber = 4,
             unitTitle = "Empathetic Clinical Updates",
-            tagline = "Deliver calm, structured Chennai ward discharge updates with PREP.",
+            tagline = "Deliver reassuring Chennai ward updates with Ananya & brief ops lead Rohan.",
             bannerColorHex = AppConfig.DUO_CORAL_RED_HEX,
             bannerLipHex = AppConfig.DUO_CORAL_RED_LIP_HEX,
             flagEmoji = "🩺",
-            leadCharacter = CoachCharacter.DR_ANANYA,
+            leadCharacter = CoachCharacter.ANANYA,
+            challengerCharacter = CoachCharacter.ROHAN,
         ),
         CareerTrack.OPS to DomainUnitMeta(
             track = CareerTrack.OPS,
             unitNumber = 5,
             unitTitle = "Recover Missed Dispatch SLAs",
-            tagline = "Brief warehouse leads on Bhiwandi fleet recovery without rambling.",
-            bannerColorHex = AppConfig.DUO_MASTERY_PURPLE_HEX,
-            bannerLipHex = AppConfig.DUO_MASTERY_PURPLE_LIP_HEX,
+            tagline = "Build Bhiwandi recovery plans with Arjun & brief escalation head Tara.",
+            bannerColorHex = AppConfig.DUO_SKY_BLUE_HEX,
+            bannerLipHex = AppConfig.DUO_SKY_BLUE_LIP_HEX,
             flagEmoji = "🚚",
-            leadCharacter = CoachCharacter.MEERA,
+            leadCharacter = CoachCharacter.ARJUN,
+            challengerCharacter = CoachCharacter.TARA,
         ),
         CareerTrack.TECH to DomainUnitMeta(
             track = CareerTrack.TECH,
             unitNumber = 6,
             unitTitle = "Crisp Incident Debriefs",
-            tagline = "Explain UPI checkout latency mitigation & canary guardrails via STAR.",
-            bannerColorHex = AppConfig.DUO_SKY_BLUE_HEX,
-            bannerLipHex = AppConfig.DUO_SKY_BLUE_LIP_HEX,
+            tagline = "Frame UPI latency postmortems with Tara & update stakeholder Arjun.",
+            bannerColorHex = AppConfig.DUO_MASTERY_PURPLE_HEX,
+            bannerLipHex = AppConfig.DUO_MASTERY_PURPLE_LIP_HEX,
             flagEmoji = "⚡",
-            leadCharacter = CoachCharacter.MEERA,
+            leadCharacter = CoachCharacter.TARA,
+            challengerCharacter = CoachCharacter.ARJUN,
         ),
     )
 
@@ -108,8 +114,8 @@ object LessonCatalog {
             id = "sales_boss_procurement_discount",
             track = CareerTrack.SALES,
             framework = SpeakingFramework.PREP,
-            scenarioText = "Boss Roleplay: CFO Vikram demands a flat 25% discount or threatens to pause your Mumbai annual SaaS renewal today. Hold value and propose a structured trade-off in 60s.",
-            sampleTranscript = "Um, Vikram, actually we cannot do a flat 25 percent cut without dropping dedicated support, you know? Basically, our GST reconciliation automation already saves your Mumbai desk ₹18 lakh a year, so if you sign a two-year term by Friday, we can lock a 10 percent multi-year rate.",
+            scenarioText = "Boss Roleplay: Enterprise Buyer Naina demands a flat 25% discount or threatens to pause your Mumbai annual SaaS renewal today. Hold value and propose a structured trade-off in 60s.",
+            sampleTranscript = "Um, Naina, actually we cannot do a flat 25 percent cut without dropping dedicated support, you know? Basically, our GST reconciliation automation already saves your Mumbai desk ₹18 lakh a year, so if you sign a two-year term by Friday, we can lock a 10 percent multi-year rate.",
             sampleDurationSeconds = 20,
             sampleLongestPauseMs = 1_900L,
         ),
@@ -117,8 +123,8 @@ object LessonCatalog {
             id = "hr_boss_vp_attrition_spike",
             track = CareerTrack.HR,
             framework = SpeakingFramework.STAR,
-            scenarioText = "Boss Roleplay: The Engineering VP interrupts your review asking why two senior Pune architects resigned this month. Present root cause and immediate retention actions.",
-            sampleTranscript = "Uh, basically two Pune architects exited after competing hybrid offers outpaced our Q2 band, like, right after the release crunch. Actually, you know, we benchmarked top-performer retention grants yesterday and scheduled 1-on-1 career calibration for all 12 staff engineers this week.",
+            scenarioText = "Boss Roleplay: Hiring Manager Kabir interrupts your sync asking why two senior Pune offer approvals slipped past Friday's sprint cutoff. Present root cause and immediate closure steps.",
+            sampleTranscript = "Uh, Kabir, basically two Pune offer approvals waited on Q2 band calibration, like, right after the release crunch. Actually, you know, we cleared finance sign-off at 11 AM today and scheduled closing calls with both candidates before 5 PM.",
             sampleDurationSeconds = 19,
             sampleLongestPauseMs = 2_000L,
         ),
@@ -126,8 +132,8 @@ object LessonCatalog {
             id = "finance_boss_board_ebitda_pushback",
             track = CareerTrack.FINANCE,
             framework = SpeakingFramework.PREP,
-            scenarioText = "Boss Roleplay: During Q3 pre-board review, CFO Vikram challenges why marketing spend stayed flat while Bengaluru EBITDA dipped 2%. Defend the unit-economics payback.",
-            sampleTranscript = "Um, actually Q3 EBITDA dipped 2 percent because we front-loaded ₹22 lakh into Bengaluru enterprise onboarding, you know? Basically, like, those cohorts already show a 4-month payback and 94 percent net retention, lifting Q4 operating margin back above target.",
+            scenarioText = "Boss Roleplay: During Q3 pre-board review, CFO Naina challenges why marketing spend stayed flat while Bengaluru EBITDA dipped 2%. Defend the unit-economics payback.",
+            sampleTranscript = "Um, Naina, actually Q3 EBITDA dipped 2 percent because we front-loaded ₹22 lakh into Bengaluru enterprise onboarding, you know? Basically, like, those cohorts already show a 4-month payback and 94 percent net retention, lifting Q4 operating margin back above target.",
             sampleDurationSeconds = 19,
             sampleLongestPauseMs = 1_750L,
         ),
@@ -135,8 +141,8 @@ object LessonCatalog {
             id = "healthcare_boss_opd_wait_escalation",
             track = CareerTrack.HEALTHCARE,
             framework = SpeakingFramework.PREP,
-            scenarioText = "Boss Roleplay: Hospital Medical Director asks why morning Chennai OPD triage wait times crossed 45 minutes today. Deliver a calm, patient-safe recovery brief.",
-            sampleTranscript = "Uh, basically morning Chennai OPD wait times crossed 45 minutes after three emergency cardiac admissions pulled our triage nurse, you know? Actually, like, we opened a second fast-track vitals desk at 10:30 AM and wait times are already down to 18 minutes.",
+            scenarioText = "Boss Roleplay: Hospital Ops Lead Rohan asks why morning Chennai OPD triage wait times crossed 45 minutes today. Deliver a calm, patient-safe recovery brief.",
+            sampleTranscript = "Uh, Rohan, basically morning Chennai OPD wait times crossed 45 minutes after three emergency cardiac admissions pulled our triage nurse, you know? Actually, like, we opened a second fast-track vitals desk at 10:30 AM and wait times are already down to 18 minutes.",
             sampleDurationSeconds = 19,
             sampleLongestPauseMs = 1_850L,
         ),
@@ -144,8 +150,8 @@ object LessonCatalog {
             id = "ops_boss_monsoon_sla_breach",
             track = CareerTrack.OPS,
             framework = SpeakingFramework.STAR,
-            scenarioText = "Boss Roleplay: Ops Lead Meera asks how you will protect 99% next-day SLA after heavy rain flooded an arterial Bhiwandi feeder route.",
-            sampleTranscript = "Um, heavy rain blocked our primary Bhiwandi feeder lane at 6 AM, like, putting 120 express shipments at risk. Basically, you know, we rerouted line-haul trucks through Navi Mumbai cross-dock by 7 AM and kept next-day SLA at 99.2 percent.",
+            scenarioText = "Boss Roleplay: Incident Escalation Head Tara asks how you will protect 99% next-day SLA after heavy rain flooded an arterial Bhiwandi feeder route.",
+            sampleTranscript = "Um, Tara, heavy rain blocked our primary Bhiwandi feeder lane at 6 AM, like, putting 120 express shipments at risk. Basically, you know, we rerouted line-haul trucks through Navi Mumbai cross-dock by 7 AM and kept next-day SLA at 99.2 percent.",
             sampleDurationSeconds = 18,
             sampleLongestPauseMs = 1_650L,
         ),
@@ -153,8 +159,8 @@ object LessonCatalog {
             id = "tech_boss_cto_postmortem_challenge",
             track = CareerTrack.TECH,
             framework = SpeakingFramework.STAR,
-            scenarioText = "Boss Roleplay: Principal SRE Meera asks why last night's UPI retry storm bypassed staging tests and what hard guardrail blocks a repeat.",
-            sampleTranscript = "Uh, actually staging missed the UPI retry storm because mock bank webhooks returned fixed 50ms latency, you know? Like, basically we shipped circuit-breaker jitter last night and added chaos timeout injection to CI so deploys block automatically if p99 crosses 500ms.",
+            scenarioText = "Boss Roleplay: Product Stakeholder Arjun asks why last night's UPI retry storm impacted peak checkout conversion and what hard guardrail blocks a repeat before festive sale.",
+            sampleTranscript = "Uh, Arjun, actually staging missed the UPI retry storm because mock bank webhooks returned fixed 50ms latency, you know? Like, basically we shipped circuit-breaker jitter last night and added chaos timeout injection to CI so deploys block automatically if p99 crosses 500ms.",
             sampleDurationSeconds = 20,
             sampleLongestPauseMs = 1_950L,
         ),
@@ -165,7 +171,7 @@ object LessonCatalog {
     }
 
     /**
-     * Returns the DomainUnitMeta styling and header copy for a CareerTrack.
+     * Returns the DomainUnitMeta styling and non-repeating character pair for a CareerTrack.
      *
      * @param track Target CareerTrack.
      * @return Matching DomainUnitMeta.
@@ -221,8 +227,8 @@ object LessonCatalog {
     }
 
     /**
-     * Constructs the 4 sequential lessons (Sharp Opener, Cut the Fluff, Voice Drill, Boss Roleplay)
-     * for a single CareerTrack.
+     * Constructs the 4 sequential lessons (Sharp Opener, Cut the Fluff, Voice Drill with Mentor,
+     * and Boss Roleplay with distinct Challenger) for a CareerTrack.
      *
      * @param track CareerTrack being configured.
      * @return List of 4 Lesson definitions.
@@ -231,6 +237,9 @@ object LessonCatalog {
         val corePrompt = PromptCatalog.getPromptForTrack(track)
         val bossPrompt = bossPromptsByTrack[track]
             ?: error("Missing boss DrillPrompt for ${track.name}")
+        val (mentor, challenger) = CoachCharacter.pairForTrack(track)
+        val mentorRole = mentor.roleForTrack(track)
+        val challengerRole = challenger.roleForTrack(track)
         val slug = track.name.lowercase()
 
         return when (track) {
@@ -243,9 +252,10 @@ object LessonCatalog {
                     title = "Sharp Opener",
                     subtitle = "Lead with ROI, not apologies",
                     xpReward = AppConfig.XP_LESSON_1_SHARP_OPENER,
-                    character = CoachCharacter.KABIR,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
                     characterMood = CharacterMood.HAPPY,
-                    characterPromptLine = "Your Mumbai client says your SaaS renewal is over Q4 budget. Pick the strongest PREP opening sentence!",
+                    characterPromptLine = "Mumbai buyer Naina says our SaaS renewal quote exceeds Q4 budget. Pick the sharpest PREP opening line!",
                     multipleChoiceOptions = listOf(
                         MultipleChoiceOption(
                             id = "A",
@@ -275,9 +285,10 @@ object LessonCatalog {
                     title = "Cut the Fluff",
                     subtitle = "Strike out 4 weak filler chips",
                     xpReward = AppConfig.XP_LESSON_2_CUT_THE_FLUFF,
-                    character = CoachCharacter.KABIR,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
                     characterMood = CharacterMood.NEUTRAL,
-                    characterPromptLine = "Tap every filler phrase so your renewal pitch hits like a crisp executive one-liner!",
+                    characterPromptLine = "Tap every filler phrase so your pitch to Naina lands like a crisp executive one-liner!",
                     wordChips = chipsOf(
                         "Um," to true,
                         "basically" to true,
@@ -297,7 +308,8 @@ object LessonCatalog {
                     title = "Character Voice Drill",
                     subtitle = "60s live pitch with Kabir",
                     xpReward = AppConfig.XP_LESSON_3_VOICE_DRILL,
-                    character = CoachCharacter.KABIR,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
                     characterMood = CharacterMood.HAPPY,
                     characterPromptLine = corePrompt.scenarioText,
                     drillPrompt = corePrompt,
@@ -308,9 +320,10 @@ object LessonCatalog {
                     stepNumber = 4,
                     type = LessonType.BOSS_ROLEPLAY,
                     title = "Boss Roleplay",
-                    subtitle = "Hold margin vs. CFO Vikram",
+                    subtitle = "Hold margin vs. Buyer Naina",
                     xpReward = AppConfig.XP_LESSON_4_BOSS_ROLEPLAY,
-                    character = CoachCharacter.VIKRAM,
+                    character = challenger,
+                    characterRoleLabel = challengerRole,
                     characterMood = CharacterMood.SKEPTICAL,
                     characterPromptLine = bossPrompt.scenarioText,
                     drillPrompt = bossPrompt,
@@ -327,9 +340,10 @@ object LessonCatalog {
                     title = "Sharp Opener",
                     subtitle = "Own the timeline calmly",
                     xpReward = AppConfig.XP_LESSON_1_SHARP_OPENER,
-                    character = CoachCharacter.DR_ANANYA,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
                     characterMood = CharacterMood.HAPPY,
-                    characterPromptLine = "A Pune hiring manager escalated a delayed offer letter. Which opening builds instant calm trust?",
+                    characterPromptLine = "Hiring Manager Kabir escalated a delayed Pune offer letter. Which opening builds instant calm trust?",
                     multipleChoiceOptions = listOf(
                         MultipleChoiceOption(
                             id = "A",
@@ -359,9 +373,10 @@ object LessonCatalog {
                     title = "Cut the Fluff",
                     subtitle = "Clean up the escalation note",
                     xpReward = AppConfig.XP_LESSON_2_CUT_THE_FLUFF,
-                    character = CoachCharacter.DR_ANANYA,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
                     characterMood = CharacterMood.NEUTRAL,
-                    characterPromptLine = "Tap all filler words hiding your 4 PM commitment!",
+                    characterPromptLine = "Tap all filler words hiding your 4 PM commitment to Kabir!",
                     wordChips = chipsOf(
                         "Uh," to true,
                         "actually" to true,
@@ -379,9 +394,10 @@ object LessonCatalog {
                     stepNumber = 3,
                     type = LessonType.VOICE_DRILL,
                     title = "Character Voice Drill",
-                    subtitle = "60s STAR update with Dr. Ananya",
+                    subtitle = "60s STAR update with Ananya",
                     xpReward = AppConfig.XP_LESSON_3_VOICE_DRILL,
-                    character = CoachCharacter.DR_ANANYA,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
                     characterMood = CharacterMood.HAPPY,
                     characterPromptLine = corePrompt.scenarioText,
                     drillPrompt = corePrompt,
@@ -392,9 +408,10 @@ object LessonCatalog {
                     stepNumber = 4,
                     type = LessonType.BOSS_ROLEPLAY,
                     title = "Boss Roleplay",
-                    subtitle = "VP attrition review",
+                    subtitle = "Sprint hiring sync vs. Kabir",
                     xpReward = AppConfig.XP_LESSON_4_BOSS_ROLEPLAY,
-                    character = CoachCharacter.VIKRAM,
+                    character = challenger,
+                    characterRoleLabel = challengerRole,
                     characterMood = CharacterMood.SKEPTICAL,
                     characterPromptLine = bossPrompt.scenarioText,
                     drillPrompt = bossPrompt,
@@ -411,9 +428,10 @@ object LessonCatalog {
                     title = "Sharp Opener",
                     subtitle = "Lead with variance + payback",
                     xpReward = AppConfig.XP_LESSON_1_SHARP_OPENER,
-                    character = CoachCharacter.VIKRAM,
-                    characterMood = CharacterMood.SKEPTICAL,
-                    characterPromptLine = "I'm staring at an 18% cloud spend jump before Bengaluru launch. Give me the sharpest first line!",
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
+                    characterMood = CharacterMood.HAPPY,
+                    characterPromptLine = "CFO Naina spotted an 18% cloud spend jump before Bengaluru launch. Pick the sharpest first line!",
                     multipleChoiceOptions = listOf(
                         MultipleChoiceOption(
                             id = "A",
@@ -443,9 +461,10 @@ object LessonCatalog {
                     title = "Cut the Fluff",
                     subtitle = "Make it CFO-ready",
                     xpReward = AppConfig.XP_LESSON_2_CUT_THE_FLUFF,
-                    character = CoachCharacter.VIKRAM,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
                     characterMood = CharacterMood.NEUTRAL,
-                    characterPromptLine = "Strike out every filler chip before walking into my Q3 budget review.",
+                    characterPromptLine = "Strike out every filler chip before walking into Naina's Q3 review.",
                     wordChips = chipsOf(
                         "Um," to true,
                         "basically" to true,
@@ -463,10 +482,11 @@ object LessonCatalog {
                     stepNumber = 3,
                     type = LessonType.VOICE_DRILL,
                     title = "Character Voice Drill",
-                    subtitle = "60s variance defense",
+                    subtitle = "60s variance prep with Rohan",
                     xpReward = AppConfig.XP_LESSON_3_VOICE_DRILL,
-                    character = CoachCharacter.VIKRAM,
-                    characterMood = CharacterMood.NEUTRAL,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
+                    characterMood = CharacterMood.HAPPY,
                     characterPromptLine = corePrompt.scenarioText,
                     drillPrompt = corePrompt,
                 ),
@@ -476,9 +496,10 @@ object LessonCatalog {
                     stepNumber = 4,
                     type = LessonType.BOSS_ROLEPLAY,
                     title = "Boss Roleplay",
-                    subtitle = "Pre-board EBITDA challenge",
+                    subtitle = "EBITDA review vs. CFO Naina",
                     xpReward = AppConfig.XP_LESSON_4_BOSS_ROLEPLAY,
-                    character = CoachCharacter.VIKRAM,
+                    character = challenger,
+                    characterRoleLabel = challengerRole,
                     characterMood = CharacterMood.SKEPTICAL,
                     characterPromptLine = bossPrompt.scenarioText,
                     drillPrompt = bossPrompt,
@@ -495,7 +516,8 @@ object LessonCatalog {
                     title = "Sharp Opener",
                     subtitle = "Empathy + safety + clear ETA",
                     xpReward = AppConfig.XP_LESSON_1_SHARP_OPENER,
-                    character = CoachCharacter.DR_ANANYA,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
                     characterMood = CharacterMood.HAPPY,
                     characterPromptLine = "A worried family in Chennai has waited since morning for discharge papers. Choose the best opener:",
                     multipleChoiceOptions = listOf(
@@ -527,7 +549,8 @@ object LessonCatalog {
                     title = "Cut the Fluff",
                     subtitle = "Deliver calm bedside clarity",
                     xpReward = AppConfig.XP_LESSON_2_CUT_THE_FLUFF,
-                    character = CoachCharacter.DR_ANANYA,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
                     characterMood = CharacterMood.NEUTRAL,
                     characterPromptLine = "Remove the nervous fillers so the family hears calm clinical confidence.",
                     wordChips = chipsOf(
@@ -548,9 +571,10 @@ object LessonCatalog {
                     stepNumber = 3,
                     type = LessonType.VOICE_DRILL,
                     title = "Character Voice Drill",
-                    subtitle = "60s Chennai ward update",
+                    subtitle = "60s ward update with Ananya",
                     xpReward = AppConfig.XP_LESSON_3_VOICE_DRILL,
-                    character = CoachCharacter.DR_ANANYA,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
                     characterMood = CharacterMood.HAPPY,
                     characterPromptLine = corePrompt.scenarioText,
                     drillPrompt = corePrompt,
@@ -561,9 +585,10 @@ object LessonCatalog {
                     stepNumber = 4,
                     type = LessonType.BOSS_ROLEPLAY,
                     title = "Boss Roleplay",
-                    subtitle = "Medical Director OPD triage brief",
+                    subtitle = "OPD triage brief vs. Rohan",
                     xpReward = AppConfig.XP_LESSON_4_BOSS_ROLEPLAY,
-                    character = CoachCharacter.MEERA,
+                    character = challenger,
+                    characterRoleLabel = challengerRole,
                     characterMood = CharacterMood.SKEPTICAL,
                     characterPromptLine = bossPrompt.scenarioText,
                     drillPrompt = bossPrompt,
@@ -580,8 +605,9 @@ object LessonCatalog {
                     title = "Sharp Opener",
                     subtitle = "Impact + recovery action first",
                     xpReward = AppConfig.XP_LESSON_1_SHARP_OPENER,
-                    character = CoachCharacter.MEERA,
-                    characterMood = CharacterMood.NEUTRAL,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
+                    characterMood = CharacterMood.HAPPY,
                     characterPromptLine = "Bhiwandi line-haul missed the 7 AM dock cutoff. Give me the crispest Ops briefing opener.",
                     multipleChoiceOptions = listOf(
                         MultipleChoiceOption(
@@ -612,7 +638,8 @@ object LessonCatalog {
                     title = "Cut the Fluff",
                     subtitle = "Sharpen the dispatch recovery line",
                     xpReward = AppConfig.XP_LESSON_2_CUT_THE_FLUFF,
-                    character = CoachCharacter.MEERA,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
                     characterMood = CharacterMood.NEUTRAL,
                     characterPromptLine = "Tap every filler word—warehouse standups run on pure signal.",
                     wordChips = chipsOf(
@@ -632,10 +659,11 @@ object LessonCatalog {
                     stepNumber = 3,
                     type = LessonType.VOICE_DRILL,
                     title = "Character Voice Drill",
-                    subtitle = "60s Bhiwandi recovery brief",
+                    subtitle = "60s Bhiwandi brief with Arjun",
                     xpReward = AppConfig.XP_LESSON_3_VOICE_DRILL,
-                    character = CoachCharacter.MEERA,
-                    characterMood = CharacterMood.NEUTRAL,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
+                    characterMood = CharacterMood.HAPPY,
                     characterPromptLine = corePrompt.scenarioText,
                     drillPrompt = corePrompt,
                 ),
@@ -645,9 +673,10 @@ object LessonCatalog {
                     stepNumber = 4,
                     type = LessonType.BOSS_ROLEPLAY,
                     title = "Boss Roleplay",
-                    subtitle = "Monsoon 99% SLA escalation",
+                    subtitle = "Monsoon SLA brief vs. Tara",
                     xpReward = AppConfig.XP_LESSON_4_BOSS_ROLEPLAY,
-                    character = CoachCharacter.MEERA,
+                    character = challenger,
+                    characterRoleLabel = challengerRole,
                     characterMood = CharacterMood.SKEPTICAL,
                     characterPromptLine = bossPrompt.scenarioText,
                     drillPrompt = bossPrompt,
@@ -664,8 +693,9 @@ object LessonCatalog {
                     title = "Sharp Opener",
                     subtitle = "Mitigation status before deep dive",
                     xpReward = AppConfig.XP_LESSON_1_SHARP_OPENER,
-                    character = CoachCharacter.MEERA,
-                    characterMood = CharacterMood.NEUTRAL,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
+                    characterMood = CharacterMood.HAPPY,
                     characterPromptLine = "Peak evening UPI checkout latency spiked to 4.2s. How do you open the stakeholder debrief?",
                     multipleChoiceOptions = listOf(
                         MultipleChoiceOption(
@@ -696,9 +726,10 @@ object LessonCatalog {
                     title = "Cut the Fluff",
                     subtitle = "Strip hedges from incident summary",
                     xpReward = AppConfig.XP_LESSON_2_CUT_THE_FLUFF,
-                    character = CoachCharacter.MEERA,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
                     characterMood = CharacterMood.NEUTRAL,
-                    characterPromptLine = "Cut all 4 filler chips from this incident debrief sentence.",
+                    characterPromptLine = "Cut all 4 filler chips before briefing Product Stakeholder Arjun.",
                     wordChips = chipsOf(
                         "Um," to true,
                         "basically" to true,
@@ -716,10 +747,11 @@ object LessonCatalog {
                     stepNumber = 3,
                     type = LessonType.VOICE_DRILL,
                     title = "Character Voice Drill",
-                    subtitle = "60s incident debrief with Meera",
+                    subtitle = "60s incident debrief with Tara",
                     xpReward = AppConfig.XP_LESSON_3_VOICE_DRILL,
-                    character = CoachCharacter.MEERA,
-                    characterMood = CharacterMood.NEUTRAL,
+                    character = mentor,
+                    characterRoleLabel = mentorRole,
+                    characterMood = CharacterMood.HAPPY,
                     characterPromptLine = corePrompt.scenarioText,
                     drillPrompt = corePrompt,
                 ),
@@ -729,9 +761,10 @@ object LessonCatalog {
                     stepNumber = 4,
                     type = LessonType.BOSS_ROLEPLAY,
                     title = "Boss Roleplay",
-                    subtitle = "Principal SRE guardrail review",
+                    subtitle = "Checkout guardrails vs. Arjun",
                     xpReward = AppConfig.XP_LESSON_4_BOSS_ROLEPLAY,
-                    character = CoachCharacter.MEERA,
+                    character = challenger,
+                    characterRoleLabel = challengerRole,
                     characterMood = CharacterMood.SKEPTICAL,
                     characterPromptLine = bossPrompt.scenarioText,
                     drillPrompt = bossPrompt,

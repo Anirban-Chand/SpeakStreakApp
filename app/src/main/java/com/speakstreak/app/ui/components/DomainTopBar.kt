@@ -2,19 +2,23 @@
  * Feature: Duolingo Top-Bar Domain Switcher, Streak/XP Counters & Theme Toggle (DomainTopBar)
  *
  * Detailed Overview:
- * Replaces the old landing-page domain grid with Duolingo's clean, iconic top bar:
- * - Left: Active Workplace Domain Flag/Badge pill (e.g., "💼 Sales ▾") that opens a full Material 3
+ * Renders Duolingo's iconic top HUD bar and ModalBottomSheet course switcher:
+ * - Left: Active Workplace Domain Flag/Badge pill ("💼 Sales ▾") opening a full Material 3
  *   ModalBottomSheet (skipPartiallyExpanded = true) listing all 6 workplace domains (Sales, HR,
- *   Finance, Healthcare, Ops, Tech) with X/4 lesson completion bars and Unit Crown badges.
+ *   Finance, Healthcare, Ops, Tech) with animated X/4 completion bars, Mentor & Challenger cast
+ *   pairings (e.g., "Kabir & Naina"), and Unit Crown badges.
  * - Right: Daily Streak flame pill (🔥), cumulative XP bolt counter (⚡), and an instant 48.dp
  *   Light/Dark Theme toggle button (☀️ / 🌙) driven purely by Compose StateFlow state.
  *
  * Primary Use Cases:
- * 1. One-Tap Course Switching: Switch between all 6 career tracks without leaving HomePathScreen.
+ * 1. One-Tap Course Switching: Switch between all 6 career tracks cleanly from the top bar.
  * 2. Persistent Motivation HUD: Keeps Streak, XP, and Theme toggle visible above the path.
  */
 package com.speakstreak.app.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -125,7 +129,7 @@ fun DomainTopBar(
                         role = Role.Button,
                         onClick = { isSheetOpen = true },
                     )
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
                     .testTag("domain_switcher_pill"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -155,12 +159,11 @@ fun DomainTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // Daily Streak Pill
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .background(ext.streakOrange.copy(alpha = 0.14f))
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
                         .testTag("topbar_streak_pill"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -178,12 +181,11 @@ fun DomainTopBar(
                     )
                 }
 
-                // XP Counter Pill
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .background(ext.crownGold.copy(alpha = 0.16f))
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
                         .testTag("topbar_xp_pill"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -201,7 +203,6 @@ fun DomainTopBar(
                     )
                 }
 
-                // Instant Reactive Light/Dark Theme Toggle (48dp touch target)
                 IconButton(
                     onClick = onToggleTheme,
                     modifier = Modifier
@@ -250,7 +251,7 @@ fun DomainTopBar(
 
 /**
  * Interior list rendered inside the top-bar Domain Switcher ModalBottomSheet showing all 6 domains
- * with X/4 progress bars and Unit Crown indicators.
+ * with Mentor & Challenger pairs, animated X/4 progress bars, and Unit Crown indicators.
  *
  * @param selectedTrack Currently active CareerTrack.
  * @param completedLessonIds Completed lesson IDs across all tracks.
@@ -299,7 +300,7 @@ private fun DomainSwitcherSheetContent(
 /**
  * Single 3D course row inside the Domain Switcher bottom sheet.
  *
- * @param meta DomainUnitMeta styling & titles.
+ * @param meta DomainUnitMeta styling & non-repeating character pair.
  * @param isSelected True when this row is the currently active course.
  * @param completedCount Completed lessons count (0..4).
  * @param hasCrown True when Lesson 4's Unit Crown is unlocked.
@@ -323,10 +324,19 @@ private fun DomainCourseOptionRow(
     }
     val shape = RoundedCornerShape(16.dp)
 
+    val animatedProgress by animateFloatAsState(
+        targetValue = (completedCount.toFloat() / AppConfig.LESSONS_PER_DOMAIN.toFloat()).coerceIn(0f, 1f),
+        animationSpec = tween(
+            durationMillis = AppConfig.PROGRESS_ANIM_DURATION_MS,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "sheet_domain_progress_${meta.track.name}",
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 64.dp)
+            .defaultMinSize(minHeight = 68.dp)
             .clip(shape)
             .background(containerColor)
             .border(width = 2.dp, color = borderColor, shape = shape)
@@ -337,7 +347,7 @@ private fun DomainCourseOptionRow(
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(46.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(accent.copy(alpha = 0.20f)),
             contentAlignment = Alignment.Center,
@@ -358,8 +368,8 @@ private fun DomainCourseOptionRow(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "· ${meta.track.defaultFramework.displayName}",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = "· ${meta.leadCharacter.displayName} & ${meta.challengerCharacter.displayName}",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = accent,
                 )
                 if (hasCrown) {
@@ -382,9 +392,7 @@ private fun DomainCourseOptionRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 LinearProgressIndicator(
-                    progress = {
-                        (completedCount.toFloat() / AppConfig.LESSONS_PER_DOMAIN.toFloat()).coerceIn(0f, 1f)
-                    },
+                    progress = { animatedProgress },
                     modifier = Modifier
                         .weight(1f)
                         .height(8.dp)

@@ -1,31 +1,33 @@
 /*
- * Feature: Authentic Duolingo 3D Tactile Controls & Path Nodes (DuoControls)
+ * Feature: Authentic Duolingo 3D Tactile Controls, Spring Physics & Path Nodes (DuoControls)
  *
  * Detailed Overview:
- * Implements Duolingo's signature tactile geometry across both Dark (#131F24) and Light (#FFFFFF)
- * themes:
- * 1. Duo3DButton: Rounded 16.dp button with a 4.dp solid darker bottom lip (AppConfig.DUO_BUTTON_LIP_DP)
- *    that smoothly compresses downward on touch press via MutableInteractionSource + animateDpAsState,
- *    giving every CTA ("START", "CHECK", "CONTINUE", "GET GEMINI COACHING") genuine physical snap.
- * 2. Duo3DCard: Rounded 18.dp card container with a 2.dp outline border and 3.dp structural bottom lip.
- * 3. DuoLessonNode: Circular 78.dp 3D path node with a 6.dp bottom lip, animated floating "START"
- *    callout pill on the current active lesson, Crown/Checkmark/Icon badges, and accessible touch targets.
+ * Implements Duolingo's signature tactile geometry and bouncy spring motion across both Dark
+ * (#131F24) and Light (#FFFFFF) themes:
+ * 1. Duo3DButton: Rounded 16.dp button with a 4.dp solid darker bottom lip that compresses smoothly
+ *    using spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow).
+ * 2. Duo3DCard: Crisp bordered 18.dp card with structural 3.dp bottom lip and generous padding.
+ * 3. DuoLessonNode: Circular 78.dp 3D path node with bouncy spring press physics, a gentle
+ *    continuous vertical float animation on the active "START" callout pill, and a soft pulsing
+ *    halo ring behind the active lesson node.
  *
  * Primary Use Cases:
- * 1. Primary & Secondary CTAs: Green, Sky Blue, Streak Orange, Coral Red, Crown Gold, Purple, and Outline buttons.
- * 2. Winding 4-Lesson Path: Circular 3D nodes rendered along HomePathScreen's S-curve path.
- * 3. Tactile Bento & Option Cards: Clean Duolingo-bordered cards across all screens.
+ * 1. Tactile CTAs: Green, Sky Blue, Streak Orange, Coral Red, Crown Gold, Purple, and Outline buttons.
+ * 2. Winding S-Curve Path Nodes: Renders interactive lesson nodes with zero title/connector overlap.
+ * 3. Consistent Card Depth: Shared across HomePathScreen, Skill Lessons, Recorder, and Coaching Result.
  */
 package com.speakstreak.app.ui.components
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,11 +42,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -56,6 +60,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -114,7 +120,7 @@ private data class DuoButtonPalette(
 )
 
 /**
- * Signature Duolingo tactile 3D button with a 4.dp darker bottom lip that compresses smoothly on press.
+ * Signature Duolingo tactile 3D button with a 4.dp darker bottom lip using bouncy spring physics.
  *
  * @param onClick Callback invoked when the button is tapped.
  * @param modifier Compose Modifier (include testTag and width rules).
@@ -129,7 +135,7 @@ fun Duo3DButton(
     modifier: Modifier = Modifier,
     style: DuoButtonStyle = DuoButtonStyle.GREEN,
     enabled: Boolean = true,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 13.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 22.dp, vertical = 14.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
     val ext = SpeakStreakTheme.extendedColors
@@ -139,8 +145,11 @@ fun Duo3DButton(
     val maxLip = AppConfig.DUO_BUTTON_LIP_DP.dp
     val currentPressOffset by animateDpAsState(
         targetValue = if (!enabled) maxLip else if (isPressed) maxLip else 0.dp,
-        animationSpec = spring(stiffness = 900f),
-        label = "duo_btn_press_offset",
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "duo_btn_spring_press",
     )
 
     val palette = resolveButtonPalette(style = style, enabled = enabled)
@@ -148,7 +157,7 @@ fun Duo3DButton(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 54.dp)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -157,7 +166,6 @@ fun Duo3DButton(
                 onClick = onClick,
             ),
     ) {
-        // Bottom 3D lip base
         if (enabled) {
             Box(
                 modifier = Modifier
@@ -168,7 +176,6 @@ fun Duo3DButton(
             )
         }
 
-        // Top movable button face
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -187,18 +194,17 @@ fun Duo3DButton(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            androidx.compose.material3.ProvideTextStyle(
+            ProvideTextStyle(
                 value = MaterialTheme.typography.titleMedium.copy(
                     color = palette.text,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.6.sp,
+                    letterSpacing = 0.7.sp,
                 ),
             ) {
                 content()
             }
         }
 
-        // Disabled flat border overlay so disabled CTA still looks crisp like Duolingo's grey "CHECK"
         if (!enabled) {
             Row(
                 modifier = Modifier
@@ -211,11 +217,11 @@ fun Duo3DButton(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                androidx.compose.material3.ProvideTextStyle(
+                ProvideTextStyle(
                     value = MaterialTheme.typography.titleMedium.copy(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.6.sp,
+                        letterSpacing = 0.7.sp,
                     ),
                 ) {
                     content()
@@ -289,7 +295,7 @@ private fun resolveButtonPalette(style: DuoButtonStyle, enabled: Boolean): DuoBu
  * @param modifier Compose Modifier applied to the outer container.
  * @param containerColor Interior fill color (defaults to SpeakStreakTheme.extendedColors.cardFace).
  * @param borderColor Perimeter and bottom-lip color (defaults to SpeakStreakTheme.extendedColors.cardLip).
- * @param cornerRadius Rounded corner radius (defaults to 18.dp).
+ * @param cornerRadius Rounded corner radius (defaults to 20.dp).
  * @param contentPadding Inner padding around card children.
  * @param content ColumnScope children inside the card.
  */
@@ -298,8 +304,8 @@ fun Duo3DCard(
     modifier: Modifier = Modifier,
     containerColor: Color = SpeakStreakTheme.extendedColors.cardFace,
     borderColor: Color = SpeakStreakTheme.extendedColors.cardLip,
-    cornerRadius: Dp = 18.dp,
-    contentPadding: PaddingValues = PaddingValues(16.dp),
+    cornerRadius: Dp = 20.dp,
+    contentPadding: PaddingValues = PaddingValues(18.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -328,8 +334,8 @@ fun Duo3DCard(
 
 /**
  * Circular 3D Duolingo lesson node rendered on HomePathScreen's winding S-curve vertical path.
- * Features a 6.dp darker bottom lip that compresses on press, an animated bouncing "START" callout
- * pill above the active node, gold stars/checkmarks on completed nodes, and tap-any-node support.
+ * Features MediumBouncy spring push-down physics, a continuous gentle float on the active "START"
+ * pill, and a soft pulsing halo ring behind the active lesson node.
  *
  * @param lesson Lesson model represented by this path node.
  * @param isCompleted True when lesson.id is in ProgressStore's completed set.
@@ -354,8 +360,11 @@ fun DuoLessonNode(
     val lipDp = 6.dp
     val pressOffset by animateDpAsState(
         targetValue = if (isPressed) lipDp else 0.dp,
-        animationSpec = spring(stiffness = 850f),
-        label = "lesson_node_press",
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "lesson_node_spring_press",
     )
 
     val (faceColor, lipColor, iconTint) = resolveNodeColors(
@@ -364,66 +373,95 @@ fun DuoLessonNode(
         isCurrentActive = isCurrentActive,
     )
 
-    val infiniteTransition = rememberInfiniteTransition(label = "start_pill_bounce")
-    val bounceOffsetY by infiniteTransition.animateFloat(
-        initialValue = -4f,
+    val infiniteTransition = rememberInfiniteTransition(label = "active_node_motion")
+    val pillFloatY by infiniteTransition.animateFloat(
+        initialValue = -5f,
         targetValue = 3f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 750, easing = FastOutSlowInEasing),
+            animation = tween(
+                durationMillis = AppConfig.START_PILL_FLOAT_MS,
+                easing = FastOutSlowInEasing,
+            ),
             repeatMode = RepeatMode.Reverse,
         ),
-        label = "start_pill_offset_y",
+        label = "start_pill_float_y",
+    )
+    val haloScale by infiniteTransition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = AppConfig.NODE_HALO_PULSE_MS,
+                easing = FastOutSlowInEasing,
+            ),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "active_halo_scale",
+    )
+    val haloAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.50f,
+        targetValue = 0.16f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = AppConfig.NODE_HALO_PULSE_MS,
+                easing = FastOutSlowInEasing,
+            ),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "active_halo_alpha",
     )
 
     Column(
-        modifier = modifier.testTag("lesson_node_${lesson.stepNumber}"),
+        modifier = modifier
+            .widthIn(max = 200.dp)
+            .testTag("lesson_node_${lesson.stepNumber}"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (isCurrentActive) {
             Box(
                 modifier = Modifier
-                    .offset(y = bounceOffsetY.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .offset(y = pillFloatY.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(ext.cardFace)
-                    .border(width = 2.dp, color = ext.cardLip, shape = RoundedCornerShape(12.dp))
+                    .border(width = 2.dp, color = faceColor, shape = RoundedCornerShape(14.dp))
                     .clickable(onClick = onClick)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 7.dp),
             ) {
                 Text(
                     text = startBadgeLabel,
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.8.sp,
+                        letterSpacing = 1.0.sp,
                     ),
                     color = faceColor,
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
         }
 
-        // Outer glowing halo ring on the active node
+        // Soft pulsing halo ring + 3D circular button
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(if (isCurrentActive) 94.dp else 82.dp)
-                .then(
-                    if (isCurrentActive) {
-                        Modifier
-                            .border(
-                                width = 4.dp,
-                                color = faceColor.copy(alpha = 0.38f),
-                                shape = CircleShape,
-                            )
-                            .padding(6.dp)
-                    } else {
-                        Modifier
-                    },
-                ),
+            modifier = Modifier.size(if (isCurrentActive) 104.dp else 86.dp),
         ) {
-            // 3D circular button with 6dp bottom lip
+            if (isCurrentActive) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val baseRadius = (size.minDimension * 0.45f) * haloScale
+                    drawCircle(
+                        color = faceColor.copy(alpha = haloAlpha * 0.35f),
+                        radius = baseRadius,
+                    )
+                    drawCircle(
+                        color = faceColor.copy(alpha = haloAlpha),
+                        radius = baseRadius,
+                        style = Stroke(width = 4.5.dp.toPx()),
+                    )
+                }
+            }
+
             Box(
                 modifier = Modifier
-                    .size(width = 76.dp, height = 82.dp)
+                    .size(width = 78.dp, height = 84.dp)
                     .clickable(
                         interactionSource = interactionSource,
                         indication = null,
@@ -433,35 +471,34 @@ fun DuoLessonNode(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(76.dp)
+                        .size(78.dp)
                         .offset(y = lipDp)
                         .clip(CircleShape)
                         .background(lipColor),
                 )
                 Box(
                     modifier = Modifier
-                        .size(76.dp)
+                        .size(78.dp)
                         .offset(y = pressOffset)
                         .clip(CircleShape)
                         .background(faceColor)
                         .then(
                             if (!isCompleted && !isCurrentActive) {
-                                Modifier.border(2.dp, ext.cardLip, CircleShape)
+                                Modifier.border(2.5.dp, ext.cardLip, CircleShape)
                             } else {
                                 Modifier
                             },
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    // Subtle glossy highlight arc at top of colored nodes
                     if (isCompleted || isCurrentActive) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .padding(top = 8.dp)
-                                .size(width = 36.dp, height = 10.dp)
+                                .padding(top = 9.dp)
+                                .size(width = 38.dp, height = 10.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.24f)),
+                                .background(Color.White.copy(alpha = 0.26f)),
                         )
                     }
 
@@ -469,13 +506,13 @@ fun DuoLessonNode(
                         imageVector = resolveLessonIcon(lesson = lesson, isCompleted = isCompleted),
                         contentDescription = "${lesson.title}, +${lesson.xpReward} XP",
                         tint = iconTint,
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(33.dp),
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Text(
             text = lesson.title,
@@ -483,6 +520,8 @@ fun DuoLessonNode(
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
         )
+
+        Spacer(modifier = Modifier.height(2.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -492,7 +531,7 @@ fun DuoLessonNode(
                 Icon(
                     imageVector = Icons.Filled.Star,
                     contentDescription = null,
-                    tint = ext.crownGold,
+                    tint = ext.featherGreen,
                     modifier = Modifier.size(14.dp),
                 )
             }
@@ -528,9 +567,9 @@ private fun resolveNodeColors(
             Color(0xFF2B1D00),
         )
         isCompleted -> Triple(
-            ext.crownGold,
-            ext.crownGoldLip,
-            Color(0xFF2B1D00),
+            ext.featherGreen,
+            ext.featherGreenLip,
+            Color.White,
         )
         isCurrentActive && lesson.type == LessonType.BOSS_ROLEPLAY -> Triple(
             ext.masteryPurple,
@@ -556,7 +595,7 @@ private fun resolveNodeColors(
 }
 
 /**
- * Picks the Crisp Material Symbol icon representing a LessonType or completed trophy/check state.
+ * Picks the Material Symbol icon representing a LessonType or completed trophy/check state.
  *
  * @param lesson Target Lesson.
  * @param isCompleted True if already completed.

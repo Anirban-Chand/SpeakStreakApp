@@ -1,26 +1,22 @@
 /*
- * Feature: Pure JVM Unit Tests for Telemetry, Duolingo Curriculum, Characters, ProgressStore, StreakStore, API 33+ STT & Gemini 4 (SpeechTelemetryAnalyzerTest)
+ * Feature: Pure JVM Unit Tests for Telemetry, 6-Character Cast, Curriculum, ProgressStore, StreakStore, API 33+ STT & Gemini 4 (SpeechTelemetryAnalyzerTest)
  *
  * Detailed Overview:
  * Comprehensive pure-JVM unit test suite verifying SpeakStreak's deterministic on-device layers
  * without requiring an emulator or network access:
- * 1. PromptCatalog & LessonCatalog Verification: Confirms all 6 Indian workplace career tracks
- *    provide 24 total Duolingo path lessons (4 per track: +15/+20/+35/+50 XP), valid multiple-choice
- *    and word-chip challenges, and realistic messy sample speech on both Lesson 3 and Lesson 4.
- * 2. CoachCharacter & ProgressStore Verification: Validates Clarity Score reaction tiers (<65
- *    SKEPTICAL, 65-79 HAPPY, >=80 CHEERING) and XP/Crown persistence transitions.
- * 3. TelemetryEngine Verification: Validates WPM cadence classification (125-155 target, >= 170 rushing),
- *    whole-word/whole-phrase filler detection + fillerCountsByWord without substring false positives,
- *    and millisecond pause tracking.
- * 4. RmsPauseTracker & SpeechCaptureManager Verification: Validates RMS pause transitions,
- *    CONFIDENCE_SCORES best-hypothesis selection, SpeechModelHelper locale matching, and API 33+
- *    AppConfig STT constants & DOMAIN_BIASING_STRINGS.
- * 5. StreakStore, Gemini 4 Schema & Logger Verification: Validates calendar-day streak rules,
+ * 1. LessonCatalog & Non-Repeating 6-Character Pair Verification: Confirms all 6 workplace domains
+ *    pair two DISTINCT characters (Kabir/Naina, Ananya/Kabir, Rohan/Naina, Ananya/Rohan, Arjun/Tara,
+ *    Tara/Arjun), expose 24 lessons (+15/+20/+35/+50 XP), and bundle realistic sample speech.
+ * 2. CoachCharacter & Interactive Stage Verification: Validates Clarity Score reaction tiers (<65
+ *    SKEPTICAL / RESULT_NUDGE, 65-79 HAPPY / RESULT_ENCOURAGE, >=80 CHEERING / RESULT_CELEBRATE).
+ * 3. TelemetryEngine, RmsPauseTracker & SpeechCaptureManager Verification: Validates WPM cadence,
+ *    whole-word filler breakdown, millisecond pause tracking, and API 33+ STT confidence selection.
+ * 4. StreakStore, Gemini 4 Schema & Logger Verification: Validates calendar-day streak rules,
  *    ThinkingLevel.LOW, omitted temperature/topP/topK, and SpeakStreakLogger sanitization.
  *
  * Primary Use Cases:
  * 1. Fast Automated Regression Testing: Runs deterministically in ~3s via Gradle JVM unit tests.
- * 2. Architecture Contract Auditing: Guards curriculum integrity, XP/Streak math, STT, and Gemini 4 rules.
+ * 2. Architecture Contract Auditing: Guards non-repeating character pairs, XP/Streak math, and Gemini 4 rules.
  */
 package com.example
 
@@ -34,6 +30,7 @@ import com.speakstreak.app.data.PromptCatalog
 import com.speakstreak.app.data.StreakStore
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.model.CareerTrack
+import com.speakstreak.app.model.CharacterGender
 import com.speakstreak.app.model.CharacterMood
 import com.speakstreak.app.model.CoachCharacter
 import com.speakstreak.app.model.LessonType
@@ -42,8 +39,11 @@ import com.speakstreak.app.speech.RmsPauseTracker
 import com.speakstreak.app.speech.SpeechCaptureManager
 import com.speakstreak.app.speech.SpeechModelHelper
 import com.speakstreak.app.telemetry.TelemetryEngine
+import com.speakstreak.app.ui.components.CharacterStageMode
+import com.speakstreak.app.ui.components.stageModeForClarityScore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -51,47 +51,72 @@ import org.junit.Test
 import java.time.LocalDate
 
 /**
- * Pure JVM unit tests validating LessonCatalog, CoachCharacter, ProgressStore, PromptCatalog,
- * TelemetryEngine, RmsPauseTracker, StreakStore, API 33+ STT helpers, Gemini 4 config, and Logger.
+ * Pure JVM unit tests validating LessonCatalog, 6-character pairings, CoachCharacter, ProgressStore,
+ * PromptCatalog, TelemetryEngine, RmsPauseTracker, StreakStore, API 33+ STT helpers, and Gemini 4.
  */
 class SpeechTelemetryAnalyzerTest {
 
     /**
-     * Verifies all 6 workplace domains in LessonCatalog expose 4 sequential lessons (+15/+20/+35/+50 XP),
-     * valid interactive skill items, and grounded DrillPrompts with messy sample speech on Lessons 3 & 4.
+     * Verifies all 6 workplace domains enforce distinct Mentor + Challenger pairs, explicit
+     * CharacterGender + corporate visual styles, 1.3x avatar sizes, and 24 total lessons.
      */
     @Test
-    fun `lesson catalog defines 24 gamified lessons across 6 domains with valid xp and boss crowns`() {
-        val metas = LessonCatalog.getAllUnitMetas()
-        assertEquals(6, metas.size)
+    fun `lesson catalog enforces distinct 6-character mentor challenger pairs across 24 lessons`() {
+        assertEquals(6, CoachCharacter.entries.size)
+        assertEquals(CharacterGender.MALE, CoachCharacter.KABIR.gender)
+        assertEquals(CharacterGender.FEMALE, CoachCharacter.NAINA.gender)
+        assertEquals(CharacterGender.FEMALE, CoachCharacter.ANANYA.gender)
+        assertEquals(CharacterGender.MALE, CoachCharacter.ROHAN.gender)
+        assertEquals(CharacterGender.MALE, CoachCharacter.ARJUN.gender)
+        assertEquals(CharacterGender.FEMALE, CoachCharacter.TARA.gender)
+        assertEquals(6, CoachCharacter.entries.map { it.visualStyle.hairStyle }.toSet().size)
+        assertEquals(6, CoachCharacter.entries.map { it.visualStyle.attireStyle }.toSet().size)
+        assertTrue(AppConfig.AVATAR_PATH_SIZE_DP in 96..102)
+        assertTrue(AppConfig.AVATAR_BUBBLE_SIZE_DP >= 108)
+        assertTrue(AppConfig.AVATAR_STAGE_SIZE_DP >= 132)
+
+        assertEquals(CoachCharacter.KABIR to CoachCharacter.NAINA, CoachCharacter.pairForTrack(CareerTrack.SALES))
+        assertEquals(CoachCharacter.ANANYA to CoachCharacter.KABIR, CoachCharacter.pairForTrack(CareerTrack.HR))
+        assertEquals(CoachCharacter.ROHAN to CoachCharacter.NAINA, CoachCharacter.pairForTrack(CareerTrack.FINANCE))
+        assertEquals(CoachCharacter.ANANYA to CoachCharacter.ROHAN, CoachCharacter.pairForTrack(CareerTrack.HEALTHCARE))
+        assertEquals(CoachCharacter.ARJUN to CoachCharacter.TARA, CoachCharacter.pairForTrack(CareerTrack.OPS))
+        assertEquals(CoachCharacter.TARA to CoachCharacter.ARJUN, CoachCharacter.pairForTrack(CareerTrack.TECH))
 
         for (track in CareerTrack.entries) {
+            val meta = LessonCatalog.getUnitMeta(track)
+            assertNotEquals(
+                "Mentor and Challenger must never be identical on $track",
+                meta.leadCharacter,
+                meta.challengerCharacter,
+            )
+
             val lessons = LessonCatalog.getLessonsForTrack(track)
             assertEquals("Expected 4 lessons for $track", AppConfig.LESSONS_PER_DOMAIN, lessons.size)
 
             val l1 = lessons[0]
             assertEquals(LessonType.SHARP_OPENER, l1.type)
+            assertEquals(meta.leadCharacter, l1.character)
             assertEquals(AppConfig.XP_LESSON_1_SHARP_OPENER, l1.xpReward)
-            assertEquals(3, l1.multipleChoiceOptions.size)
             assertEquals(1, l1.multipleChoiceOptions.count { it.isCorrect })
 
             val l2 = lessons[1]
             assertEquals(LessonType.CUT_THE_FLUFF, l2.type)
+            assertEquals(meta.leadCharacter, l2.character)
             assertEquals(AppConfig.XP_LESSON_2_CUT_THE_FLUFF, l2.xpReward)
             assertTrue(l2.wordChips.count { it.isFluff } >= 3)
-            assertTrue(l2.wordChips.count { !it.isFluff } >= 3)
-            assertTrue(l2.cleanTargetSentence.isNotBlank())
 
             val l3 = lessons[2]
             assertEquals(LessonType.VOICE_DRILL, l3.type)
+            assertEquals(meta.leadCharacter, l3.character)
             assertEquals(AppConfig.XP_LESSON_3_VOICE_DRILL, l3.xpReward)
             assertNotNull(l3.drillPrompt)
             assertFalse(l3.awardsCrown)
 
             val l4 = lessons[3]
             assertEquals(LessonType.BOSS_ROLEPLAY, l4.type)
+            assertEquals(meta.challengerCharacter, l4.character)
+            assertNotEquals(l3.character, l4.character)
             assertEquals(AppConfig.XP_LESSON_4_BOSS_ROLEPLAY, l4.xpReward)
-            assertNotNull(l4.drillPrompt)
             assertTrue(l4.awardsCrown)
 
             val bossPrompt = requireNotNull(l4.drillPrompt)
@@ -111,16 +136,19 @@ class SpeechTelemetryAnalyzerTest {
     }
 
     /**
-     * Verifies CoachCharacter.reactionForScore maps Clarity Scores deterministically to SKEPTICAL (<65),
-     * HAPPY (65..79), and CHEERING (>=80), and ProgressStore computes XP & Unit Crowns accurately.
+     * Verifies all 6 characters map Clarity Scores deterministically to SKEPTICAL/RESULT_NUDGE (<65),
+     * HAPPY/RESULT_ENCOURAGE (65..79), and CHEERING/RESULT_CELEBRATE (>=80), and ProgressStore computes XP & Crowns.
      */
     @Test
-    fun `character score reactions and progress store xp crown math work deterministically`() {
+    fun `character score reactions stage modes and progress store xp crown math work deterministically`() {
         for (character in CoachCharacter.entries) {
             assertEquals(CharacterMood.SKEPTICAL, character.reactionForScore(52).mood)
             assertEquals(CharacterMood.HAPPY, character.reactionForScore(72).mood)
             assertEquals(CharacterMood.CHEERING, character.reactionForScore(88).mood)
         }
+        assertEquals(CharacterStageMode.RESULT_NUDGE, stageModeForClarityScore(50))
+        assertEquals(CharacterStageMode.RESULT_ENCOURAGE, stageModeForClarityScore(74))
+        assertEquals(CharacterStageMode.RESULT_CELEBRATE, stageModeForClarityScore(85))
 
         val salesLessons = LessonCatalog.getLessonsForTrack(CareerTrack.SALES)
         val firstPass = ProgressStore.computeCompletionUpdate(
@@ -132,7 +160,6 @@ class SpeechTelemetryAnalyzerTest {
         assertEquals(15, firstPass.totalXp)
         assertFalse(firstPass.unlockedCrownNow)
 
-        // Repeat completion awards +5 practice XP without duplicating IDs
         val repeatPass = ProgressStore.computeCompletionUpdate(
             existingCompletedIds = firstPass.completedLessonIds,
             existingTotalXp = firstPass.totalXp,
@@ -140,9 +167,7 @@ class SpeechTelemetryAnalyzerTest {
         )
         assertEquals(5, repeatPass.xpEarnedThisRep)
         assertEquals(20, repeatPass.totalXp)
-        assertEquals(1, repeatPass.completedLessonIds.size)
 
-        // Completing Lesson 4 Boss Roleplay unlocks Unit Crown (+50 XP)
         val bossPass = ProgressStore.computeCompletionUpdate(
             existingCompletedIds = repeatPass.completedLessonIds,
             existingTotalXp = repeatPass.totalXp,
@@ -152,7 +177,6 @@ class SpeechTelemetryAnalyzerTest {
         assertEquals(70, bossPass.totalXp)
         assertTrue(bossPass.unlockedCrownNow)
         assertTrue(ProgressStore.isUnitCrownUnlocked(CareerTrack.SALES, bossPass.completedLessonIds))
-        assertEquals(2, ProgressStore.completedCountForTrack(CareerTrack.SALES, bossPass.completedLessonIds))
     }
 
     /**

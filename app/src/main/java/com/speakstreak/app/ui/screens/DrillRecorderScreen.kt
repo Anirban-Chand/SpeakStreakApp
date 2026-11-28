@@ -3,20 +3,19 @@
  *
  * Detailed Overview:
  * Powers Lesson 3 (Character Voice Drill, +35 XP) and Lesson 4 (Boss Roleplay, +50 XP + Unit Crown)
- * in SpeakStreak's Light & Dark Duolingo UI while preserving 100% of our API 33+ Indian English
- * on-device SpeechRecognizer pipeline:
- * 1. Character Scenario Prompt: Displays CharacterDialogueBubble (Kabir, Dr. Ananya, Vikram, or
- *    Meera) with an accessible en-IN speaker button to hear the prompt aloud.
+ * with InteractiveCharacterStage while strictly preserving our API 33+ Indian English on-device
+ * SpeechRecognizer pipeline:
+ * 1. Live Interactive Character Stage: Renders the Mentor or Challenger upper-body persona
+ *    performing IDLE_READY waving, SPEAKING lip-sync + open-palm presenting when en-IN TTS plays,
+ *    and LISTENING lean-in + cupped-ear rhythmic pulses while live mic capture is active.
  * 2. API 33+ STT Status & 60s Tabular Timer Ring: Displays non-blocking SpeechModelState readiness,
- *    a smooth circular progress ring with tabular numerals ("tnum"), and a tactile 3D circular Mic
- *    button handling runtime RECORD_AUDIO permission cleanly.
+ *    smooth circular countdown ring with tabular numerals ("tnum"), and a MediumBouncy 3D Mic button.
  * 3. Prominent No-Mic Sample Toggle & Editable Transcript: Preserves the "Try Sample Speech" Switch
- *    card and editable OutlinedTextField with live word + filler counters so emulator and physical
- *    device testing both run end-to-end into Gemini 4.
+ *    card and editable OutlinedTextField with live word + filler counters.
  *
  * Primary Use Cases:
  * 1. Live 60s Speaking Rep: Zero-cloud-audio on-device Indian English transcription + RMS pause tracking.
- * 2. Boss Escalation Roleplay: High-stakes Lesson 4 scenario unlocking the domain's Unit Crown.
+ * 2. Boss Escalation Roleplay: High-stakes Lesson 4 scenario against Naina, Kabir, Rohan, Tara, or Arjun.
  * 3. No-Mic Fallback Verification: One-tap sample transcript + calibrated duration/pause loading.
  */
 package com.speakstreak.app.ui.screens
@@ -26,11 +25,14 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -88,22 +90,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.R
+import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.logging.SpeakStreakLogger
-import com.speakstreak.app.model.CharacterMood
 import com.speakstreak.app.model.Lesson
 import com.speakstreak.app.model.LessonType
 import com.speakstreak.app.speech.SpeechCaptureState
 import com.speakstreak.app.speech.SpeechModelState
-import com.speakstreak.app.ui.components.CharacterDialogueBubble
+import com.speakstreak.app.ui.components.CharacterStageMode
 import com.speakstreak.app.ui.components.Duo3DButton
 import com.speakstreak.app.ui.components.Duo3DCard
 import com.speakstreak.app.ui.components.DuoButtonStyle
+import com.speakstreak.app.ui.components.InteractiveCharacterStage
 import com.speakstreak.app.ui.state.SpeakStreakUiState
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 import java.util.Locale
 
 /**
- * Renders the 60-second Voice Drill (Lesson 3) or Boss Roleplay (Lesson 4) screen.
+ * Renders the 60-second Voice Drill (Lesson 3) or Boss Roleplay (Lesson 4) screen with live
+ * InteractiveCharacterStage gestures.
  *
  * @param uiState Immutable SpeakStreakUiState snapshot.
  * @param onBack Callback navigating back to HomePathScreen.
@@ -168,10 +172,18 @@ fun DrillRecorderScreen(
         }
     }
 
-    val characterMood = when {
-        uiState.isRecording -> CharacterMood.HAPPY
-        isBossRoleplay -> CharacterMood.SKEPTICAL
-        else -> lesson.characterMood
+    val stageMode = when {
+        uiState.isCharacterSpeaking -> CharacterStageMode.SPEAKING
+        uiState.isRecording -> CharacterStageMode.LISTENING
+        else -> CharacterStageMode.IDLE_READY
+    }
+
+    // Reactive speech energy signal pulsing ear-listening motion as words stream in
+    val liveSpeechEnergy = if (uiState.isRecording) {
+        val partialMod = (uiState.partialTranscript.length % 10) / 10f
+        (0.35f + partialMod * 0.65f).coerceIn(0f, 1f)
+    } else {
+        0f
     }
 
     Scaffold(
@@ -206,12 +218,14 @@ fun DrillRecorderScreen(
                     .padding(horizontal = 18.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // Character Scenario Dialogue Bubble + en-IN Speaker Button
-                CharacterDialogueBubble(
+                // Interactive Upper-Body Character Stage + Scenario Bubble + en-IN Speaker Button
+                InteractiveCharacterStage(
                     character = lesson.character,
-                    mood = characterMood,
+                    roleLabel = lesson.characterRoleLabel,
+                    stageMode = stageMode,
                     dialogueText = uiState.activePrompt.scenarioText,
                     isSpeakingTts = uiState.isCharacterSpeaking,
+                    liveSpeechEnergy = liveSpeechEnergy,
                     onToggleSpeak = onToggleCharacterVoice,
                     headlineBadge = if (isBossRoleplay) {
                         stringResource(
@@ -257,7 +271,7 @@ fun DrillRecorderScreen(
 }
 
 /**
- * Top bar for Lessons 3 & 4 featuring back button, progress bar, PREP/STAR pill, and XP/Crown pill.
+ * Top bar for Lessons 3 & 4 featuring back button, animated progress bar, PREP/STAR pill, and XP pill.
  *
  * @param lesson Active Voice or Boss Lesson.
  * @param frameworkLabel Framework badge ("PREP" or "STAR").
@@ -272,7 +286,14 @@ private fun RecorderLessonTopBar(
     onBack: () -> Unit,
 ) {
     val ext = SpeakStreakTheme.extendedColors
-    val progress = if (canRequestCoaching) 0.78f else 0.35f
+    val animatedProgress by animateFloatAsState(
+        targetValue = if (canRequestCoaching) 0.78f else 0.35f,
+        animationSpec = tween(
+            durationMillis = AppConfig.PROGRESS_ANIM_DURATION_MS,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "recorder_top_progress",
+    )
 
     Column(
         modifier = Modifier
@@ -293,7 +314,7 @@ private fun RecorderLessonTopBar(
             )
 
             LinearProgressIndicator(
-                progress = { progress },
+                progress = { animatedProgress },
                 modifier = Modifier
                     .weight(1f)
                     .height(14.dp)
@@ -313,7 +334,7 @@ private fun RecorderLessonTopBar(
 
 /**
  * Central Duolingo 3D card housing the API 33+ model status chip, 60-second tabular countdown ring,
- * and pressable 3D circular microphone button.
+ * and bouncy spring 3D circular microphone button.
  *
  * @param uiState Current SpeakStreakUiState.
  * @param isBossRoleplay True for Lesson 4 Boss Roleplay styling.
@@ -359,7 +380,6 @@ private fun TimerAndMicDeckCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            // 60-Second Tabular Countdown Ring
             Box(
                 modifier = Modifier
                     .size(124.dp)
@@ -398,7 +418,6 @@ private fun TimerAndMicDeckCard(
                 }
             }
 
-            // Tactile 3D Circular Microphone / Stop Button
             DuoCircularMicButton(
                 isRecording = uiState.isRecording,
                 isBossRoleplay = isBossRoleplay,
@@ -409,7 +428,7 @@ private fun TimerAndMicDeckCard(
 }
 
 /**
- * Tactile 3D circular microphone button with a 6.dp bottom lip that compresses on press.
+ * Tactile 3D circular microphone button with MediumBouncy spring press physics.
  *
  * @param isRecording True while actively capturing speech.
  * @param isBossRoleplay True for Lesson 4 Boss Roleplay purple accent when idle.
@@ -427,8 +446,11 @@ private fun DuoCircularMicButton(
     val lip = 6.dp
     val pressOffset by animateDpAsState(
         targetValue = if (isPressed) lip else 0.dp,
-        animationSpec = spring(stiffness = 850f),
-        label = "mic_3d_press",
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "mic_3d_spring_press",
     )
 
     val faceColor = when {
@@ -516,7 +538,6 @@ private fun CaptureStatusPill(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.weightWrapper(),
     ) {
         Box(
             modifier = Modifier
@@ -531,11 +552,6 @@ private fun CaptureStatusPill(
         )
     }
 }
-
-/**
- * Identity modifier helper keeping status text neat inside horizontal rows.
- */
-private fun Modifier.weightWrapper(): Modifier = this
 
 /**
  * Compact pill displaying Android API 33+ "en-IN" speech model readiness.

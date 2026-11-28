@@ -1,25 +1,28 @@
 /*
- * Feature: Duolingo Celebration, Character Score Reaction & Gemini 4 Result Screen (CoachingResultScreen)
+ * Feature: Duolingo Celebration, Interactive Gesture Reactions & Gemini 4 Result Screen (CoachingResultScreen)
  *
  * Detailed Overview:
  * Renders the gamified post-drill evaluation for Lesson 3 (Character Voice Drill) and Lesson 4
- * (Boss Roleplay) in SpeakStreak's Light & Dark Duolingo UI:
- * 1. XP & Unit Crown Celebration Banner: Displays earned XP (+35 / +50 XP), updated daily streak,
- *    and a Crown Gold celebration card when Lesson 4's Unit Crown unlocks.
- * 2. Dynamic Character Reaction + en-IN Voice: Uses CoachCharacter.reactionForScore(clarityScore)
- *    (<65 SKEPTICAL nudge, 65-79 HAPPY push, 80+ CHEERING praise) inside CharacterDialogueBubble
- *    with a speaker button for Indian English playback.
- * 3. Grounded Gemini 4 & Local Telemetry Cards: Clarity Score ring (0-100), PREP/STAR framework
- *    badge, one_line_verdict, Top Fix card, 3 local telemetry tiles (WPM, Fillers + per-word chips,
- *    Max Pause), Before (highlighted fillers) vs. After (grounded rewrite), and 4-step breakdown.
+ * (Boss Roleplay) with InteractiveCharacterStage body & hand gestures:
+ * 1. ANALYZING State (Gemini 4 Loading): Displays InteractiveCharacterStage in ANALYZING mode
+ *    (hand-on-chin thinking pose + head tilt) alongside immediate local telemetry badges.
+ * 2. RESULT REACTION Gestures + en-IN Voice: Maps Clarity Score via stageModeForClarityScore(...):
+ *    - 80+ Clarity -> RESULT_CELEBRATE (double-hand celebration bounce!)
+ *    - 65-79 Clarity -> RESULT_ENCOURAGE (encouraging applause & nod!)
+ *    - <65 Clarity -> RESULT_NUDGE (supportive open-hand coaching nudge with raised eyebrow)
+ *    Switches smoothly to SPEAKING lip-sync + presenting palm whenever the user plays TTS!
+ * 3. Grounded Gemini 4 & Local Telemetry Cards: XP & Unit Crown celebration strip, Clarity Score
+ *    ring, Top Fix card, 3 telemetry tiles + filler chips, Before/After rewrite, and PREP/STAR steps.
  *
  * Primary Use Cases:
- * 1. Immediate Executive Feedback: Pairs gamified Duolingo delight with rigorous speaking coaching.
- * 2. Resilient Loading & Retry: Shows local telemetry immediately while Gemini 4 runs and offers
- *    one-tap retry on network/timeout snags.
+ * 1. Expressive Post-Drill Coaching: Connects Clarity Score tiers to lively upper-body gestures.
+ * 2. Resilient Loading & Retry: Preserves local telemetry and offers one-tap retry on network snags.
  */
 package com.speakstreak.app.ui.screens
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,6 +59,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,30 +72,30 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.logging.SpeakStreakLogger
-import com.speakstreak.app.model.CharacterMood
 import com.speakstreak.app.model.CoachCharacter
 import com.speakstreak.app.model.CoachingResult
 import com.speakstreak.app.model.FillerOccurrence
 import com.speakstreak.app.model.FrameworkStepFeedback
+import com.speakstreak.app.model.Lesson
 import com.speakstreak.app.model.PaceStatus
 import com.speakstreak.app.model.SpeechTelemetry
-import com.speakstreak.app.ui.components.CharacterAvatar
-import com.speakstreak.app.ui.components.CharacterDialogueBubble
+import com.speakstreak.app.ui.components.CharacterStageMode
 import com.speakstreak.app.ui.components.Duo3DButton
 import com.speakstreak.app.ui.components.Duo3DCard
 import com.speakstreak.app.ui.components.DuoButtonStyle
+import com.speakstreak.app.ui.components.InteractiveCharacterStage
+import com.speakstreak.app.ui.components.stageModeForClarityScore
 import com.speakstreak.app.ui.state.CoachingUiState
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 import java.util.Locale
 
 /**
- * Renders CoachingResultScreen across Loading, Error, and Success states.
+ * Renders CoachingResultScreen across Loading, Error, and Success states with InteractiveCharacterStage.
  *
  * @param streakDays Current persisted calendar-day speaking streak.
  * @param coachingState Sealed CoachingUiState from SpeakStreakViewModel.
@@ -165,14 +169,14 @@ fun CoachingResultScreen(
 
                     is CoachingUiState.Loading -> {
                         CoachingLoadingSection(
-                            character = coachingState.lesson.character,
+                            lesson = coachingState.lesson,
                             telemetry = coachingState.telemetry,
                         )
                     }
 
                     is CoachingUiState.Error -> {
                         CoachingErrorSection(
-                            character = coachingState.lesson.character,
+                            lesson = coachingState.lesson,
                             message = coachingState.message,
                             telemetry = coachingState.telemetry,
                             onRetryCoaching = onRetryCoaching,
@@ -241,49 +245,50 @@ private fun ResultTopBar(
 }
 
 /**
- * Crisp Duolingo loading card showing the mentor character reviewing delivery + instant local telemetry.
+ * Interactive hand-on-chin ANALYZING character stage + progress spinner + local telemetry while
+ * Gemini 4 evaluates the transcript.
  *
- * @param character Active lesson CoachCharacter.
+ * @param lesson Active Lesson supplying character & contextual role label.
  * @param telemetry Deterministically computed local SpeechTelemetry.
  */
 @Composable
 private fun CoachingLoadingSection(
-    character: CoachCharacter,
+    lesson: Lesson,
     telemetry: SpeechTelemetry,
 ) {
     val ext = SpeakStreakTheme.extendedColors
+
+    InteractiveCharacterStage(
+        character = lesson.character,
+        roleLabel = lesson.characterRoleLabel,
+        stageMode = CharacterStageMode.ANALYZING,
+        dialogueText = stringResource(R.string.coaching_loading_subtitle),
+        isSpeakingTts = false,
+        headlineBadge = stringResource(R.string.coaching_loading_title),
+        onToggleSpeak = null,
+        modifier = Modifier.testTag("coaching_loading_card"),
+    )
+
     Duo3DCard(
         containerColor = ext.cardFace,
         borderColor = ext.skyBlue,
-        contentPadding = PaddingValues(20.dp),
-        modifier = Modifier.testTag("coaching_loading_card"),
+        contentPadding = PaddingValues(16.dp),
     ) {
-        Column(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
         ) {
-            CharacterAvatar(
-                character = character,
-                mood = CharacterMood.NEUTRAL,
-                size = 76.dp,
-            )
             CircularProgressIndicator(
                 color = ext.featherGreen,
-                strokeWidth = 4.dp,
-                modifier = Modifier.size(34.dp),
+                strokeWidth = 3.5.dp,
+                modifier = Modifier.size(26.dp),
             )
+            Spacer(modifier = Modifier.width(12.dp))
             Text(
-                text = stringResource(R.string.coaching_loading_title),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                text = "Scoring executive structure & rewrite...",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                 color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = stringResource(R.string.coaching_loading_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
             )
         }
     }
@@ -292,69 +297,51 @@ private fun CoachingLoadingSection(
 }
 
 /**
- * Actionable Duolingo retry banner surfaced on network/API snags while preserving local telemetry.
+ * Actionable Duolingo retry section surfaced on network/API snags while preserving local telemetry.
  *
- * @param character Active lesson CoachCharacter.
+ * @param lesson Active Lesson.
  * @param message Error message explanation.
  * @param telemetry Preserved local SpeechTelemetry.
  * @param onRetryCoaching Callback retrying GeminiCoachClient.coach(...).
  */
 @Composable
 private fun CoachingErrorSection(
-    character: CoachCharacter,
+    lesson: Lesson,
     message: String,
     telemetry: SpeechTelemetry,
     onRetryCoaching: () -> Unit,
 ) {
     val ext = SpeakStreakTheme.extendedColors
-    Duo3DCard(
-        containerColor = ext.wrongBannerBg,
-        borderColor = ext.coralRed,
-        contentPadding = PaddingValues(18.dp),
+
+    InteractiveCharacterStage(
+        character = lesson.character,
+        roleLabel = lesson.characterRoleLabel,
+        stageMode = CharacterStageMode.RESULT_NUDGE,
+        dialogueText = message,
+        isSpeakingTts = false,
+        headlineBadge = stringResource(R.string.coaching_error_title),
+        onToggleSpeak = null,
         modifier = Modifier.testTag("coaching_error_card"),
+    )
+
+    Duo3DButton(
+        onClick = onRetryCoaching,
+        style = DuoButtonStyle.RED,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("retry_coaching_button"),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            CharacterAvatar(
-                character = character,
-                mood = CharacterMood.SKEPTICAL,
-                size = 60.dp,
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.coaching_error_title),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = ext.coralRed,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(14.dp))
-        Duo3DButton(
-            onClick = onRetryCoaching,
-            style = DuoButtonStyle.RED,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("retry_coaching_button"),
-        ) {
-            Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(text = stringResource(R.string.cta_retry_coaching))
-        }
+        Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = stringResource(R.string.cta_retry_coaching))
     }
 
+    Spacer(modifier = Modifier.height(4.dp))
     TelemetryBadgesSection(telemetry = telemetry)
 }
 
 /**
- * Full gamified coaching result layout rendered on CoachingUiState.Success.
+ * Full gamified coaching result layout rendered on CoachingUiState.Success with InteractiveCharacterStage.
  *
  * @param state Populated CoachingUiState.Success.
  * @param isCharacterSpeaking True while en-IN TTS is playing.
@@ -368,6 +355,11 @@ private fun CoachingSuccessContent(
 ) {
     val character = state.lesson.character
     val reaction = character.reactionForScore(state.result.clarityScore)
+    val stageMode = if (isCharacterSpeaking) {
+        CharacterStageMode.SPEAKING
+    } else {
+        stageModeForClarityScore(state.result.clarityScore)
+    }
 
     // 1. XP + Optional Unit Crown Celebration Strip
     CelebrationRewardBanner(
@@ -375,14 +367,15 @@ private fun CoachingSuccessContent(
         unlockedCrown = state.unlockedCrownNow || state.lesson.awardsCrown,
     )
 
-    // 2. Dynamic Character Score Reaction Bubble + en-IN Voice Button
-    CharacterDialogueBubble(
+    // 2. Interactive Upper-Body Character Stage Reaction + en-IN Voice Button
+    InteractiveCharacterStage(
         character = character,
-        mood = reaction.mood,
+        roleLabel = state.lesson.characterRoleLabel,
+        stageMode = stageMode,
         dialogueText = reaction.spokenLine,
         isSpeakingTts = isCharacterSpeaking,
-        onToggleSpeak = { onSpeakReaction(reaction.spokenLine, character) },
         headlineBadge = reaction.headline,
+        onToggleSpeak = { onSpeakReaction(reaction.spokenLine, character) },
     )
 
     // 3. Clarity Score Ring + Framework Pill + One-Line Verdict
@@ -468,7 +461,7 @@ private fun CelebrationRewardBanner(
 }
 
 /**
- * Hero card displaying the circular Clarity Score ring (0..100), PREP/STAR pill, and one_line_verdict.
+ * Hero card displaying the smoothly animated Clarity Score ring (0..100), PREP/STAR pill, and verdict.
  *
  * @param result Parsed CoachingResult from Gemini 4.
  */
@@ -481,6 +474,15 @@ private fun ClarityScoreHeroCard(result: CoachingResult) {
         else -> ext.streakOrange
     }
 
+    val animatedArcFraction by animateFloatAsState(
+        targetValue = (result.clarityScore / 100f).coerceIn(0f, 1f),
+        animationSpec = tween(
+            durationMillis = AppConfig.PROGRESS_ANIM_DURATION_MS,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "clarity_ring_sweep",
+    )
+
     Duo3DCard(
         containerColor = ext.cardFace,
         borderColor = ext.cardLip,
@@ -492,7 +494,7 @@ private fun ClarityScoreHeroCard(result: CoachingResult) {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Box(
-                modifier = Modifier.size(94.dp),
+                modifier = Modifier.size(96.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -501,7 +503,7 @@ private fun ClarityScoreHeroCard(result: CoachingResult) {
                     drawArc(
                         color = scoreColor,
                         startAngle = -90f,
-                        sweepAngle = 360f * (result.clarityScore / 100f).coerceIn(0f, 1f),
+                        sweepAngle = 360f * animatedArcFraction,
                         useCenter = false,
                         style = Stroke(width = stroke, cap = StrokeCap.Round),
                     )
@@ -765,7 +767,6 @@ private fun BeforeVsAfterCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // BEFORE box
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -792,7 +793,6 @@ private fun BeforeVsAfterCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // AFTER box
         Column(
             modifier = Modifier
                 .fillMaxWidth()
