@@ -16,6 +16,10 @@
 local.properties
 .env
 debug.keystore
+.java-version
+gradle/wrapper/gradle-wrapper.jar
+gradlew
+gradlew.bat
 
 # Local Firebase, signing, and IDE files
 app/google-services.json
