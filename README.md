@@ -2,7 +2,7 @@
 
 **SpeakStreak** is a Duolingo-style native Android app that helps early-to-mid-career Indian professionals nail high-stakes 60-second workplace moments—from client pricing pushbacks and CFO variance reviews to crisp daily standups—without uploading raw audio to the cloud.
 
-* **Live Judge Portal & Web Sandbox (Cloud Run):** `<ADD_YOUR_CLOUD_RUN_URL>`
+* **Live Judge Portal & Web Sandbox (Cloud Run):** https://speakstreak-app-722899733001.asia-south1.run.app
 * **90-Second Demo Video:** `<ADD_YOUR_YOUTUBE_DEMO_URL>`
 * **Platform:** Native Android (Kotlin, Jetpack Compose, Material 3, `minSdk 33`)
 
