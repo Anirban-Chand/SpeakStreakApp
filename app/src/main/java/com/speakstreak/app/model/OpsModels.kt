@@ -11,15 +11,7 @@ enum class SpeakingScreenMode(val label: String) {
 }
 
 /**
- * Frontline operational tracks supported by the SpeakStreak Action Ops ADK backend.
- *
- * @property apiValue Wire value expected by `POST /ops/propose` (`track`).
- * @property chipTitle Short chip title rendered in the Action Ops track bar.
- * @property actionLabel Human-readable action type subtitle.
- * @property careerTrack Corresponding CareerTrack used for on-device en-IN STT domain biasing.
- * @property sampleDispatchTranscript Realistic spoken voice dispatch sample for no-mic demos.
- * @property sampleDurationSeconds Calibrated speaking duration (s) for sample dispatch telemetry.
- * @property sampleLongestPauseMs Calibrated hesitation pause (ms) for sample dispatch telemetry.
+ * Legacy operational tracks preserved for Profile Default Role Track preference compatibility.
  */
 enum class OpsTrack(
     val apiValue: String,
@@ -35,7 +27,7 @@ enum class OpsTrack(
         chipTitle = "LOGISTICS",
         actionLabel = "SLA Escalation",
         careerTrack = CareerTrack.OPS,
-        sampleDispatchTranscript = "Uh quick dispatch update from Bhiwandi hub, order ORD-8492 is delayed by around 6 hours due to highway fog near Pune. This is high severity because client delivery misses the 4 PM SLA, so please send them a polite ETA update that the truck reaches by 10 PM.",
+        sampleDispatchTranscript = "Quick dispatch update from Bhiwandi hub, order ORD-8492 is delayed by 6 hours due to highway fog near Pune. This is high severity because delivery misses the 4 PM SLA, so please send an ETA update that the truck arrives by 10 PM.",
         sampleDurationSeconds = 16,
         sampleLongestPauseMs = 1_400L,
     ),
@@ -44,7 +36,7 @@ enum class OpsTrack(
         chipTitle = "SALES",
         actionLabel = "CRM Deal Risk",
         careerTrack = CareerTrack.SALES,
-        sampleDispatchTranscript = "Hey logging a deal risk for Acme FinTech India. The Q3 renewal is basically blocked on InfoSec vendor questionnaire sign-off, next step is getting our security lead on a call with their CISO tomorrow at 11 AM, and please draft a crisp follow-up email confirming the slot.",
+        sampleDispatchTranscript = "Logging a deal risk for Acme FinTech India. The Q3 renewal is blocked on InfoSec vendor questionnaire sign-off, next step is getting our security lead on a call with their CISO tomorrow at 11 AM, and please draft a concise follow-up email confirming the slot.",
         sampleDurationSeconds = 17,
         sampleLongestPauseMs = 1_500L,
     ),
@@ -53,10 +45,54 @@ enum class OpsTrack(
         chipTitle = "SRE_OPS",
         actionLabel = "P1 Incident",
         careerTrack = CareerTrack.TECH,
-        sampleDispatchTranscript = "Filing a P1 incident on checkout-upi-gateway. Payment authorization error rate spiked to 18 percent across Mumbai and Bengaluru after the 11:30 deploy. Owner is Priya Nair on payments SRE, and draft a concise executive status update saying rollback is in progress.",
+        sampleDispatchTranscript = "Filing a P1 incident on checkout-upi-gateway. Payment authorization error rate spiked to 18 percent across Mumbai and Bengaluru after the 11:30 deploy. Owner is Priya Nair on payments SRE, and draft a concise status update saying rollback is in progress.",
         sampleDurationSeconds = 16,
         sampleLongestPauseMs = 1_200L,
     ),
+}
+
+/**
+ * Realistic example utterances available in the quiet "? Examples" Action Ops sheet.
+ */
+data class OpsExampleUtterance(
+    val id: String,
+    val workflowTitle: String,
+    val utterance: String,
+    val durationSeconds: Int,
+    val longestPauseMs: Long,
+) {
+    companion object {
+        val CATALOG: List<OpsExampleUtterance> = listOf(
+            OpsExampleUtterance(
+                id = "example_sla",
+                workflowTitle = "SLA Escalation",
+                utterance = OpsTrack.LOGISTICS.sampleDispatchTranscript,
+                durationSeconds = OpsTrack.LOGISTICS.sampleDurationSeconds,
+                longestPauseMs = OpsTrack.LOGISTICS.sampleLongestPauseMs,
+            ),
+            OpsExampleUtterance(
+                id = "example_crm",
+                workflowTitle = "CRM Deal Risk",
+                utterance = OpsTrack.SALES.sampleDispatchTranscript,
+                durationSeconds = OpsTrack.SALES.sampleDurationSeconds,
+                longestPauseMs = OpsTrack.SALES.sampleLongestPauseMs,
+            ),
+            OpsExampleUtterance(
+                id = "example_p1",
+                workflowTitle = "P1 Incident",
+                utterance = OpsTrack.SRE_OPS.sampleDispatchTranscript,
+                durationSeconds = OpsTrack.SRE_OPS.sampleDurationSeconds,
+                longestPauseMs = OpsTrack.SRE_OPS.sampleLongestPauseMs,
+            ),
+            OpsExampleUtterance(
+                id = "example_stakeholder",
+                workflowTitle = "Stakeholder Update",
+                utterance = "Quick stakeholder update for Product Leadership and Clinic Ops on the South Asia onboarding launch. Urgency is medium, follow up tomorrow at 10 AM, and draft an update that Phase 1 went live across 14 clinics with zero booking failures.",
+                durationSeconds = 15,
+                longestPauseMs = 1_100L,
+            ),
+        )
+    }
 }
 
 /**
@@ -78,7 +114,7 @@ sealed interface OpsProposalResult {
 }
 
 /**
- * Response returned by `POST /ops/execute`.
+ * Response returned by `POST /ops/confirm`.
  */
 sealed interface OpsExecutionResult {
     data class Executed(
@@ -86,6 +122,7 @@ sealed interface OpsExecutionResult {
         val toolName: String,
         val finalPayload: Map<String, Any>,
         val summary: String,
+        val polishedDispatch: String = "",
     ) : OpsExecutionResult
 
     data class Rejected(
@@ -95,21 +132,7 @@ sealed interface OpsExecutionResult {
 }
 
 /**
- * Persisted Firestore audit record returned by `GET /ops/actions`.
- */
-data class OpsActionRecord(
-    val auditId: String,
-    val toolName: String,
-    val riskTier: String,
-    val status: String,
-    val payload: Map<String, Any>,
-    val speakerId: String,
-    val telemetry: Map<String, Any>,
-    val createdAt: String,
-)
-
-/**
- * Immutable UI state governing Action Ops dispatches, confirmation gate, receipt, and audit log.
+ * Immutable UI state governing Action Ops auto-routing, human gate, and execution receipt.
  */
 data class OpsUiState(
     val selectedOpsTrack: OpsTrack = OpsTrack.LOGISTICS,
@@ -118,10 +141,6 @@ data class OpsUiState(
     val isProposing: Boolean = false,
     val isExecuting: Boolean = false,
     val opsErrorMessage: String? = null,
-    val recentActions: List<OpsActionRecord> = emptyList(),
-    val isLoadingActions: Boolean = false,
-    val actionsErrorMessage: String? = null,
-    val isAuditLogExpanded: Boolean = false,
 ) {
     val activeSampleDurationSeconds: Int
         get() = selectedOpsTrack.sampleDurationSeconds.coerceAtLeast(AppConfig.MIN_EFFECTIVE_SPEECH_SECONDS)

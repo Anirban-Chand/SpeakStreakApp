@@ -2,7 +2,6 @@ package com.speakstreak.app.ai
 
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.logging.SpeakStreakLogger
-import com.speakstreak.app.model.OpsActionRecord
 import com.speakstreak.app.model.OpsExecutionResult
 import com.speakstreak.app.model.OpsProposalResult
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +22,28 @@ class OpsAgentClient(
 ) {
 
     /**
-     * Sends an on-device voice transcript + telemetry snapshot to `POST /ops/propose`.
+     * Silent cold-start warmup pinging `GET /health` in Dispatchers.IO without throwing.
+     */
+    suspend fun warmupHealth() {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val connection = (URL("${baseUrl.trimEnd('/')}/health").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 5_000
+                    readTimeout = 5_000
+                    setRequestProperty("Accept", "application/json")
+                }
+                try {
+                    connection.responseCode
+                } finally {
+                    connection.disconnect()
+                }
+            }
+        }
+    }
+
+    /**
+     * Sends a voice transcript + telemetry snapshot to `POST /ops/propose`.
      */
     suspend fun proposeAction(
         transcript: String,
@@ -66,12 +86,13 @@ class OpsAgentClient(
     }
 
     /**
-     * Submits the human-in-the-loop decision (and optional edited field overrides) to `POST /ops/execute`.
+     * Submits the human-in-the-loop decision, typed overrides, and edited `polished_dispatch` to `POST /ops/confirm`.
      */
     suspend fun executeAction(
         sessionId: String,
         approved: Boolean,
         overrides: Map<String, Any>?,
+        polishedDispatch: String? = null,
     ): OpsExecutionResult {
         SpeakStreakLogger.logFunctionCall(
             fn = "OpsAgentClient.executeAction",
@@ -79,6 +100,7 @@ class OpsAgentClient(
                 "sessionId" to sessionId,
                 "approved" to approved,
                 "overrideCount" to (overrides?.size ?: 0),
+                "hasPolishedDispatch" to !polishedDispatch.isNullOrBlank(),
             ),
         )
         val body = JSONObject().apply {
@@ -89,8 +111,11 @@ class OpsAgentClient(
             } else {
                 put("overrides", JSONObject.NULL)
             }
+            if (!polishedDispatch.isNullOrBlank()) {
+                put("polished_dispatch", polishedDispatch)
+            }
         }
-        val response = postJson(path = "/ops/execute", body = body)
+        val response = postJson(path = "/ops/confirm", body = body)
         val status = response.optString("status", "")
         return if (status == "REJECTED" || !approved) {
             OpsExecutionResult.Rejected(
@@ -101,42 +126,20 @@ class OpsAgentClient(
                 ),
             )
         } else {
+            val finalPayload = jsonObjectToMap(response.optJSONObject("final_payload"))
+            val dispatchMsg = response.optString("polished_dispatch", "").ifBlank {
+                listOf("polished_dispatch", "client_eta_msg", "followup_draft", "status_update")
+                    .firstNotNullOfOrNull { key -> finalPayload[key]?.toString()?.takeIf { it.isNotBlank() } }
+                    .orEmpty()
+            }
             OpsExecutionResult.Executed(
                 auditId = response.optString("audit_id", ""),
                 toolName = response.optString("tool_name", ""),
-                finalPayload = jsonObjectToMap(response.optJSONObject("final_payload")),
+                finalPayload = finalPayload,
                 summary = response.optString("summary", ""),
+                polishedDispatch = dispatchMsg,
             )
         }
-    }
-
-    /**
-     * Fetches the latest persisted ops audit records from `GET /ops/actions?limit=...`.
-     */
-    suspend fun fetchRecentActions(limit: Int = 10): List<OpsActionRecord> {
-        SpeakStreakLogger.logFunctionCall(
-            fn = "OpsAgentClient.fetchRecentActions",
-            params = mapOf("limit" to limit),
-        )
-        val response = getJson(path = "/ops/actions?limit=$limit")
-        val actionsArray = response.optJSONArray("actions") ?: JSONArray()
-        val records = ArrayList<OpsActionRecord>(actionsArray.length())
-        for (i in 0 until actionsArray.length()) {
-            val item = actionsArray.optJSONObject(i) ?: continue
-            records.add(
-                OpsActionRecord(
-                    auditId = item.optString("audit_id", ""),
-                    toolName = item.optString("tool_name", ""),
-                    riskTier = item.optString("risk_tier", ""),
-                    status = item.optString("status", ""),
-                    payload = jsonObjectToMap(item.optJSONObject("payload")),
-                    speakerId = item.optString("speaker_id", ""),
-                    telemetry = jsonObjectToMap(item.optJSONObject("telemetry")),
-                    createdAt = item.optString("created_at", ""),
-                ),
-            )
-        }
-        return records
     }
 
     private suspend fun postJson(path: String, body: JSONObject): JSONObject =
@@ -145,15 +148,6 @@ class OpsAgentClient(
                 method = "POST",
                 urlString = "${baseUrl.trimEnd('/')}$path",
                 requestBody = body.toString(),
-            )
-        }
-
-    private suspend fun getJson(path: String): JSONObject =
-        withContext(Dispatchers.IO) {
-            executeHttpJson(
-                method = "GET",
-                urlString = "${baseUrl.trimEnd('/')}$path",
-                requestBody = null,
             )
         }
 

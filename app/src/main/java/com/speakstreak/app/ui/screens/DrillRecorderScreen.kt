@@ -27,8 +27,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,33 +47,43 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -83,14 +95,13 @@ import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.model.Lesson
 import com.speakstreak.app.model.LessonType
+import com.speakstreak.app.model.OpsExampleUtterance
 import com.speakstreak.app.model.OpsProposalResult
-import com.speakstreak.app.model.OpsTrack
 import com.speakstreak.app.model.SpeakingScreenMode
 import com.speakstreak.app.ui.components.ActionConfirmationCard
 import com.speakstreak.app.ui.components.ActionNoActionCard
 import com.speakstreak.app.ui.components.ActionReceiptCard
 import com.speakstreak.app.ui.components.PersonaStageCard
-import com.speakstreak.app.ui.components.RecentOpsAuditLogSection
 import com.speakstreak.app.ui.components.TactileVoiceOrbCard
 import com.speakstreak.app.ui.state.SpeakStreakUiState
 import com.speakstreak.app.ui.theme.SpatialButtonVariant
@@ -113,6 +124,7 @@ import com.speakstreak.app.ui.theme.Tactile3DButton
  * @param onToggleSampleSpeech Callback toggling the "Try Sample Speech" fallback.
  * @param onGetCoaching Callback validating text, running TelemetryEngine, and navigating to CoachingResultScreen.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DrillRecorderScreen(
     uiState: SpeakStreakUiState,
@@ -125,14 +137,11 @@ fun DrillRecorderScreen(
     onToggleSampleSpeech: (Boolean) -> Unit,
     onGetCoaching: () -> Unit,
     onSelectSpeakingMode: (SpeakingScreenMode) -> Unit = {},
-    onSelectOpsTrack: (OpsTrack) -> Unit = {},
-    onLoadSampleDispatch: () -> Unit = {},
+    onLoadExampleUtterance: (OpsExampleUtterance) -> Unit = {},
     onProposeOpsAction: () -> Unit = {},
-    onApproveOpsAction: (Map<String, String>) -> Unit = {},
+    onApproveOpsAction: (Map<String, String>, String) -> Unit = { _, _ -> },
     onRejectOpsAction: () -> Unit = {},
     onResetOpsDispatch: () -> Unit = {},
-    onToggleAuditLog: () -> Unit = {},
-    onRefreshAuditLog: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val spatial = SpeakStreakTheme.spatial
@@ -140,6 +149,7 @@ fun DrillRecorderScreen(
     val isBossRoleplay = lesson.type == LessonType.BOSS_ROLEPLAY
     val isActionOps = uiState.speakingMode == SpeakingScreenMode.ACTION_OPS
     val opsState = uiState.opsState
+    var isExamplesSheetOpen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(lesson.id) {
         SpeakStreakLogger.logFunctionCall(
@@ -273,15 +283,14 @@ fun DrillRecorderScreen(
                         wordCount = uiState.wordCount,
                         fillerCount = uiState.liveFillerCount,
                         errorMessage = uiState.transcriptErrorMessage,
+                        isActionOps = false,
                         onTranscriptChange = onTranscriptChange,
                     )
                 } else {
-                    ActionOpsTrackSelectorCard(
-                        selectedTrack = opsState.selectedOpsTrack,
-                        onSelectTrack = onSelectOpsTrack,
+                    ConnectedWorkflowsCard(
+                        onOpenExamples = { isExamplesSheetOpen = true },
                     )
 
-                    // Reuse identical Sculpted 3D Voice Orb + on-device en-IN STT + Sample Dispatch pill
                     TactileVoiceOrbCard(
                         isRecording = uiState.isRecording,
                         remainingSeconds = uiState.remainingSeconds,
@@ -290,33 +299,28 @@ fun DrillRecorderScreen(
                         liveSpeechEnergy = liveSpeechEnergy,
                         liveTranscript = uiState.displayTranscript,
                         isSampleLoaded = uiState.isSampleSpeechEnabled,
-                        samplePillLabel = stringResource(R.string.action_ops_sample_dispatch_cta),
+                        samplePillLabel = "",
+                        showSamplePill = false,
                         onToggleMic = handleMicToggle,
-                        onTriggerSample = onLoadSampleDispatch,
+                        onTriggerSample = {},
                     )
 
-                    // Reuse identical live transcript + word/filler telemetry badges
                     TranscriptEditorCard(
                         transcript = uiState.displayTranscript,
                         wordCount = uiState.wordCount,
                         fillerCount = uiState.liveFillerCount,
                         errorMessage = uiState.transcriptErrorMessage,
+                        isActionOps = true,
                         onTranscriptChange = onTranscriptChange,
                     )
 
                     if (!opsState.opsErrorMessage.isNullOrBlank() &&
                         opsState.proposalResult !is OpsProposalResult.AwaitingConfirmation
                     ) {
-                        SpatialGlassCard(
-                            accentBorderTint = spatial.riskHigh,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        ) {
-                            Text(
-                                text = opsState.opsErrorMessage,
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                color = spatial.riskHigh,
-                            )
-                        }
+                        ActionOpsRetryBannerCard(
+                            message = opsState.opsErrorMessage,
+                            onRetry = onProposeOpsAction,
+                        )
                     }
 
                     when (val proposal = opsState.proposalResult) {
@@ -347,19 +351,28 @@ fun DrillRecorderScreen(
                             onNewDispatch = onResetOpsDispatch,
                         )
                     }
-
-                    RecentOpsAuditLogSection(
-                        expanded = opsState.isAuditLogExpanded,
-                        actions = opsState.recentActions,
-                        isLoading = opsState.isLoadingActions,
-                        errorMessage = opsState.actionsErrorMessage,
-                        onToggleExpand = onToggleAuditLog,
-                        onRefresh = onRefreshAuditLog,
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
             }
+        }
+    }
+
+    if (isExamplesSheetOpen) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { isExamplesSheetOpen = false },
+            sheetState = sheetState,
+            containerColor = spatial.canvas,
+            contentColor = spatial.textPrimary,
+        ) {
+            OpsExamplesSheetContent(
+                examples = OpsExampleUtterance.CATALOG,
+                onSelectExample = { chosen ->
+                    onLoadExampleUtterance(chosen)
+                    isExamplesSheetOpen = false
+                },
+            )
         }
     }
 }
@@ -452,9 +465,9 @@ private fun RecorderLessonTopBar(
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = "On-Device STT",
+                        text = "Native OS STT",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                         ),
                         color = spatial.emerald,
@@ -482,6 +495,7 @@ private fun TranscriptEditorCard(
     wordCount: Int,
     fillerCount: Int,
     errorMessage: String?,
+    isActionOps: Boolean,
     onTranscriptChange: (String) -> Unit,
 ) {
     val spatial = SpeakStreakTheme.spatial
@@ -495,13 +509,38 @@ private fun TranscriptEditorCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(R.string.live_transcript_label),
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                color = spatial.textPrimary,
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isActionOps) "Spoken Transcript" else stringResource(R.string.live_transcript_label),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = spatial.textPrimary,
+                )
+                if (isActionOps) {
+                    Text(
+                        text = "Tap text to fix homophones before routing",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = spatial.textSecondary,
+                    )
+                }
+            }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (isActionOps && transcript.isNotBlank()) {
+                    Text(
+                        text = "Clear",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = spatial.emerald,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(role = Role.Button, onClick = { onTranscriptChange("") })
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                            .testTag("ops_clear_transcript_button"),
+                    )
+                }
+
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
@@ -549,7 +588,11 @@ private fun TranscriptEditorCard(
                 .testTag("transcript_input_field"),
             placeholder = {
                 Text(
-                    text = stringResource(R.string.transcript_placeholder),
+                    text = if (isActionOps) {
+                        "Speak freely into the mic above or type/edit your update here..."
+                    } else {
+                        stringResource(R.string.transcript_placeholder)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = spatial.textSecondary,
                 )
@@ -635,71 +678,187 @@ private fun RecorderBottomCtaBar(
 }
 
 @Composable
-private fun ActionOpsTrackSelectorCard(
-    selectedTrack: OpsTrack,
-    onSelectTrack: (OpsTrack) -> Unit,
+private fun ConnectedWorkflowsCard(
+    onOpenExamples: () -> Unit,
 ) {
     val spatial = SpeakStreakTheme.spatial
 
     SpatialGlassCard(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("connected_workflows_card"),
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(
-                imageVector = Icons.Filled.Bolt,
-                contentDescription = null,
-                tint = spatial.emeraldHighlight,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = "Dispatch Track",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                color = spatial.textPrimary,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(spatial.emerald),
+                )
+                Text(
+                    text = "Connected Workflows",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = spatial.textPrimary,
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(spatial.elevatedSurface)
+                    .border(1.dp, spatial.borderBottom, RoundedCornerShape(999.dp))
+                    .clickable(role = Role.Button, onClick = onOpenExamples)
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                    .testTag("ops_examples_button"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.HelpOutline,
+                    contentDescription = "Example utterances",
+                    tint = spatial.textSecondary,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = "Examples",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = spatial.textSecondary,
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
+        Text(
+            text = "SLA Escalation \u00b7 CRM Risk \u00b7 P1 Incident \u00b7 Stakeholder Update",
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+            color = spatial.textPrimary,
+        )
+        Text(
+            text = "Auto-routing active \u2014 speak naturally across any workflow",
+            style = MaterialTheme.typography.labelSmall,
+            color = spatial.textSecondary,
+        )
+    }
+}
+
+@Composable
+private fun OpsExamplesSheetContent(
+    examples: List<OpsExampleUtterance>,
+    onSelectExample: (OpsExampleUtterance) -> Unit,
+) {
+    val spatial = SpeakStreakTheme.spatial
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = "Example Voice Dispatches",
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+            color = spatial.textPrimary,
+        )
+        Text(
+            text = "Tap any utterance to prefill the transcript for testing without a mic.",
+            style = MaterialTheme.typography.bodySmall,
+            color = spatial.textSecondary,
+        )
+
+        examples.forEach { item ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(spatial.elevatedSurface)
+                    .border(1.dp, spatial.borderTop, RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClick = { onSelectExample(item) })
+                    .padding(14.dp)
+                    .testTag("ops_example_item_${item.id}"),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Bolt,
+                        contentDescription = null,
+                        tint = spatial.emerald,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Text(
+                        text = item.workflowTitle,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = spatial.emerald,
+                    )
+                }
+                Text(
+                    text = "\"${item.utterance}\"",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = spatial.textPrimary,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun ActionOpsRetryBannerCard(
+    message: String,
+    onRetry: () -> Unit,
+) {
+    val spatial = SpeakStreakTheme.spatial
+
+    SpatialGlassCard(
+        accentBorderTint = spatial.riskHigh,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("ops_retry_card"),
+    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            OpsTrack.entries.forEach { track ->
-                val selected = track == selectedTrack
-                FilterChip(
-                    selected = selected,
-                    onClick = { onSelectTrack(track) },
-                    label = {
-                        Column {
-                            Text(
-                                text = track.chipTitle,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                            )
-                            Text(
-                                text = track.actionLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = spatial.emerald.copy(alpha = 0.16f),
-                        selectedLabelColor = spatial.emerald,
-                        containerColor = spatial.elevatedSurface,
-                        labelColor = spatial.textSecondary,
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = selected,
-                        borderColor = spatial.borderTop,
-                        selectedBorderColor = spatial.emerald,
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.testTag("ops_track_chip_${track.name}"),
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                color = spatial.riskHigh,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            OutlinedButton(
+                onClick = onRetry,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, spatial.riskHigh.copy(alpha = 0.6f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = spatial.riskHigh),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.testTag("ops_retry_inline_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "Retry",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                 )
             }
         }
@@ -724,7 +883,7 @@ private fun ActionOpsBottomProposeBar(
     ) {
         if (!canPropose && !isProposing) {
             Text(
-                text = "Speak or tap Try Sample Dispatch (at least 3 words) to propose an action",
+                text = "Speak above or edit transcript (at least 3 words) to Review & Route",
                 style = MaterialTheme.typography.labelSmall,
                 color = spatial.textSecondary,
                 textAlign = TextAlign.Center,

@@ -48,6 +48,7 @@ import com.speakstreak.app.model.CoachCharacter
 import com.speakstreak.app.model.DrillPrompt
 import com.speakstreak.app.model.Lesson
 import com.speakstreak.app.model.LessonType
+import com.speakstreak.app.model.OpsExampleUtterance
 import com.speakstreak.app.model.OpsExecutionResult
 import com.speakstreak.app.model.OpsProposalResult
 import com.speakstreak.app.model.OpsTrack
@@ -56,6 +57,10 @@ import com.speakstreak.app.model.PaceStatus
 import com.speakstreak.app.model.SessionMetricPoint
 import com.speakstreak.app.model.SpeakingScreenMode
 import com.speakstreak.app.model.SpeechTelemetry
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import com.speakstreak.app.speech.PersonaAudioPlayer
 import com.speakstreak.app.speech.SpeechCaptureListener
 import com.speakstreak.app.speech.SpeechCaptureManager
@@ -130,7 +135,6 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     private var coachingJob: Job? = null
     private var opsProposalJob: Job? = null
     private var opsExecutionJob: Job? = null
-    private var opsActionsJob: Job? = null
 
     private val characterVoicePlayer = PersonaAudioPlayer(
         context = application.applicationContext,
@@ -269,6 +273,9 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
 
     init {
         checkOnDeviceSpeechModel()
+        viewModelScope.launch {
+            opsAgentClient.warmupHealth()
+        }
     }
 
     /**
@@ -987,9 +994,6 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 ),
             )
         }
-        if (mode == SpeakingScreenMode.ACTION_OPS && _uiState.value.opsState.recentActions.isEmpty()) {
-            refreshRecentOpsActions()
-        }
     }
 
     /**
@@ -1021,63 +1025,29 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 ),
             )
         }
-        refreshRecentOpsActions()
     }
 
     /**
-     * Selects the frontline OpsTrack (`LOGISTICS`, `SALES`, or `SRE_OPS`).
+     * Populates an example utterance chosen from the Action Ops Examples bottom sheet.
      */
-    fun selectOpsTrack(track: OpsTrack) {
+    fun loadExampleUtterance(example: OpsExampleUtterance) {
         SpeakStreakLogger.logFunctionCall(
-            fn = "SpeakStreakViewModel.selectOpsTrack",
-            params = mapOf("opsTrack" to track.name),
-        )
-        _uiState.update { current ->
-            val reloadSample = current.isSampleSpeechEnabled &&
-                current.speakingMode == SpeakingScreenMode.ACTION_OPS
-            current.copy(
-                committedTranscript = if (reloadSample) track.sampleDispatchTranscript else current.committedTranscript,
-                partialTranscript = if (reloadSample) "" else current.partialTranscript,
-                elapsedSeconds = if (reloadSample) track.sampleDurationSeconds else current.elapsedSeconds,
-                remainingSeconds = if (reloadSample) {
-                    (AppConfig.DRILL_DURATION_SECONDS - track.sampleDurationSeconds).coerceAtLeast(0)
-                } else {
-                    current.remainingSeconds
-                },
-                measuredLongestPauseMs = if (reloadSample) track.sampleLongestPauseMs else current.measuredLongestPauseMs,
-                opsState = current.opsState.copy(
-                    selectedOpsTrack = track,
-                    proposalResult = null,
-                    executionResult = null,
-                    opsErrorMessage = null,
-                ),
-            )
-        }
-    }
-
-    /**
-     * Loads a realistic spoken dispatch transcript for the currently selected OpsTrack.
-     */
-    fun loadSampleDispatch() {
-        val track = _uiState.value.opsState.selectedOpsTrack
-        SpeakStreakLogger.logFunctionCall(
-            fn = "SpeakStreakViewModel.loadSampleDispatch",
-            params = mapOf("opsTrack" to track.name),
+            fn = "SpeakStreakViewModel.loadExampleUtterance",
+            params = mapOf("exampleId" to example.id),
         )
         characterVoicePlayer.stop()
         stopCaptureSession(targetState = SpeechCaptureState.PAUSED)
         speechCaptureManager.resetSessionTelemetry()
         _uiState.update { current ->
-            val sampleDuration = track.sampleDurationSeconds
-            val sampleRemaining = (AppConfig.DRILL_DURATION_SECONDS - sampleDuration).coerceAtLeast(0)
+            val sampleRemaining = (AppConfig.DRILL_DURATION_SECONDS - example.durationSeconds).coerceAtLeast(0)
             current.copy(
                 isSampleSpeechEnabled = true,
-                committedTranscript = track.sampleDispatchTranscript,
+                committedTranscript = example.utterance,
                 partialTranscript = "",
                 recoveredDisfluencies = emptyMap(),
-                elapsedSeconds = sampleDuration,
+                elapsedSeconds = example.durationSeconds,
                 remainingSeconds = sampleRemaining,
-                measuredLongestPauseMs = track.sampleLongestPauseMs,
+                measuredLongestPauseMs = example.longestPauseMs,
                 transcriptErrorMessage = null,
                 captureState = SpeechCaptureState.PAUSED,
                 opsState = current.opsState.copy(
@@ -1161,7 +1131,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             try {
                 val result = opsAgentClient.proposeAction(
                     transcript = finalTranscript,
-                    track = opsTrack.apiValue,
+                    track = "AUTO",
                     speakerId = snapshot.speakerId.trim().ifEmpty { AppConfig.DEFAULT_SPEAKER_ID },
                     telemetry = telemetryMap,
                 )
@@ -1187,8 +1157,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                     current.copy(
                         opsState = current.opsState.copy(
                             isProposing = false,
-                            opsErrorMessage = e.localizedMessage?.takeIf { it.isNotBlank() }
-                                ?: "Unable to reach Action Ops backend. Please retry.",
+                            opsErrorMessage = friendlyOpsErrorMessage(e),
                         ),
                     )
                 }
@@ -1197,11 +1166,13 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
-     * Submits the operator's Approve or Reject decision (with typed field overrides) to `POST /ops/execute`.
+     * Submits the operator's Approve or Reject decision, typed overrides, and edited
+     * `polished_dispatch` text to `POST /ops/confirm`.
      */
     fun executeOpsAction(
         approved: Boolean,
         editedArgs: Map<String, String>,
+        polishedDispatch: String? = null,
     ) {
         val proposal = _uiState.value.opsState.proposalResult as? OpsProposalResult.AwaitingConfirmation
             ?: return
@@ -1230,6 +1201,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                     sessionId = proposal.sessionId,
                     approved = approved,
                     overrides = overrides,
+                    polishedDispatch = if (approved) polishedDispatch else null,
                 )
                 when (result) {
                     is OpsExecutionResult.Executed -> soundEffectsManager.play(SoundEffect.LESSON_COMPLETE)
@@ -1244,9 +1216,6 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                         ),
                     )
                 }
-                if (result is OpsExecutionResult.Executed) {
-                    refreshRecentOpsActions()
-                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1260,8 +1229,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                     current.copy(
                         opsState = current.opsState.copy(
                             isExecuting = false,
-                            opsErrorMessage = e.localizedMessage?.takeIf { it.isNotBlank() }
-                                ?: "Execution failed. Please retry.",
+                            opsErrorMessage = friendlyOpsErrorMessage(e),
                         ),
                     )
                 }
@@ -1286,64 +1254,11 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    /**
-     * Toggles the collapsible Recent Ops Audit Log card and loads records on first expand.
-     */
-    fun toggleAuditLogExpanded() {
-        val nextExpanded = !_uiState.value.opsState.isAuditLogExpanded
-        _uiState.update { current ->
-            current.copy(
-                opsState = current.opsState.copy(isAuditLogExpanded = nextExpanded),
-            )
-        }
-        if (nextExpanded) {
-            refreshRecentOpsActions()
-        }
-    }
-
-    /**
-     * Fetches the latest persisted Firestore audit entries from `GET /ops/actions`.
-     */
-    fun refreshRecentOpsActions(limit: Int = 10) {
-        opsActionsJob?.cancel()
-        opsActionsJob = viewModelScope.launch {
-            _uiState.update { current ->
-                current.copy(
-                    opsState = current.opsState.copy(
-                        isLoadingActions = true,
-                        actionsErrorMessage = null,
-                    ),
-                )
-            }
-            try {
-                val actions = opsAgentClient.fetchRecentActions(limit = limit)
-                _uiState.update { current ->
-                    current.copy(
-                        opsState = current.opsState.copy(
-                            isLoadingActions = false,
-                            recentActions = actions,
-                        ),
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                SpeakStreakLogger.logError(
-                    context = "SpeakStreakViewModel.refreshRecentOpsActions",
-                    message = "Failed to fetch ops actions",
-                    throwable = e,
-                )
-                _uiState.update { current ->
-                    current.copy(
-                        opsState = current.opsState.copy(
-                            isLoadingActions = false,
-                            actionsErrorMessage = e.localizedMessage?.takeIf { it.isNotBlank() }
-                                ?: "Failed to load audit log.",
-                        ),
-                    )
-                }
-            }
-        }
+    private fun friendlyOpsErrorMessage(error: Exception): String = when (error) {
+        is SocketTimeoutException -> "Action Ops timed out while waking up. Tap Retry below."
+        is UnknownHostException, is ConnectException -> "Cannot reach Action Ops right now. Check your connection and tap Retry."
+        is IOException -> "Action Ops could not route that update cleanly. Edit your transcript or tap Retry."
+        else -> "Something interrupted the Action Ops request. Tap Retry below."
     }
 
     private fun buildTypedOverrides(
@@ -1604,7 +1519,6 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         coachingJob?.cancel()
         opsProposalJob?.cancel()
         opsExecutionJob?.cancel()
-        opsActionsJob?.cancel()
         soundEffectsManager.release()
         characterVoicePlayer.shutdown()
         speechCaptureManager.destroy()

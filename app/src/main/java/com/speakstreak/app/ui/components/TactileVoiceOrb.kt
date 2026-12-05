@@ -83,6 +83,7 @@ fun TactileVoiceOrbCard(
     onToggleMic: () -> Unit,
     onTriggerSample: () -> Unit,
     modifier: Modifier = Modifier,
+    showSamplePill: Boolean = true,
 ) {
     val spatial = SpeakStreakTheme.spatial
     val haptic = LocalHapticFeedback.current
@@ -335,46 +336,48 @@ fun TactileVoiceOrbCard(
                 }
             }
 
-            // Low-profile glass sample pill
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        if (isSampleLoaded) {
-                            spatial.emerald.copy(alpha = 0.16f)
-                        } else {
-                            spatial.elevatedSurface
-                        },
+            // Optional low-profile glass sample pill (shown in Practice; demoted to ? Examples sheet in Action Ops)
+            if (showSamplePill) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(
+                            if (isSampleLoaded) {
+                                spatial.emerald.copy(alpha = 0.16f)
+                            } else {
+                                spatial.elevatedSurface
+                            },
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (isSampleLoaded) spatial.emeraldHighlight else spatial.borderTop,
+                            shape = RoundedCornerShape(999.dp),
+                        )
+                        .clickable(
+                            role = Role.Button,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onTriggerSample()
+                            },
+                        )
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                        .testTag("sample_speech_pill"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        tint = if (isSampleLoaded) spatial.emeraldHighlight else spatial.textPrimary,
+                        modifier = Modifier.size(14.dp),
                     )
-                    .border(
-                        width = 1.dp,
-                        color = if (isSampleLoaded) spatial.emeraldHighlight else spatial.borderTop,
-                        shape = RoundedCornerShape(999.dp),
+                    Text(
+                        text = samplePillLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = if (isSampleLoaded) spatial.emeraldHighlight else spatial.textPrimary,
+                        maxLines = 1,
                     )
-                    .clickable(
-                        role = Role.Button,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onTriggerSample()
-                        },
-                    )
-                    .padding(horizontal = 11.dp, vertical = 6.dp)
-                    .testTag("sample_speech_pill"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    tint = if (isSampleLoaded) spatial.emeraldHighlight else spatial.textPrimary,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = samplePillLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                    color = if (isSampleLoaded) spatial.emeraldHighlight else spatial.textPrimary,
-                    maxLines = 1,
-                )
+                }
             }
         }
 
@@ -384,12 +387,12 @@ fun TactileVoiceOrbCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(spatial.elevatedSurface.copy(alpha = 0.85f))
                 .border(
                     width = 1.dp,
                     brush = Brush.verticalGradient(colors = listOf(spatial.borderTop, spatial.borderBottom)),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                 )
                 .padding(horizontal = 14.dp, vertical = 10.dp)
                 .testTag("voice_orb_caption_strip"),
@@ -397,9 +400,9 @@ fun TactileVoiceOrbCard(
             Text(
                 text = liveTranscript.ifBlank {
                     if (isRecording) {
-                        "Listening on-device \u00b7 speak naturally in Indian English..."
+                        "Listening \u00b7 Native OS STT \u00b7 Zero Cloud Audio Storage"
                     } else {
-                        "Live caption strip \u00b7 zero raw audio leaves this device"
+                        "Native OS STT \u00b7 Zero Cloud Audio Storage"
                     }
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -452,14 +455,14 @@ private fun OrbCaptureStatusPill(
 private fun OrbModelStatusChip(modelState: SpeechModelState) {
     val spatial = SpeakStreakTheme.spatial
     val label = when (modelState) {
-        SpeechModelState.Ready -> stringResource(R.string.model_status_ready)
-        SpeechModelState.Installed -> stringResource(R.string.model_status_installed)
+        SpeechModelState.Ready -> "Native OS STT"
+        SpeechModelState.Installed -> "Native OS STT"
         is SpeechModelState.Downloading -> stringResource(
             R.string.model_status_downloading_format,
             modelState.progress,
         )
-        SpeechModelState.FallbackOnlineOnly -> stringResource(R.string.model_status_online_fallback)
-        is SpeechModelState.Error -> stringResource(R.string.model_status_error_format, modelState.message)
+        SpeechModelState.FallbackOnlineOnly -> "Native OS STT"
+        is SpeechModelState.Error -> "Native OS STT"
     }
 
     Box(

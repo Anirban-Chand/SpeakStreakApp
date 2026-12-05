@@ -1,21 +1,23 @@
 package com.speakstreak.app.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.provider.CalendarContract
+import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,39 +32,51 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.speakstreak.app.model.OpsActionRecord
 import com.speakstreak.app.model.OpsExecutionResult
 import com.speakstreak.app.ui.theme.SpatialButtonVariant
 import com.speakstreak.app.ui.theme.SpatialGlassCard
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 import com.speakstreak.app.ui.theme.Tactile3DButton
 
+private val RECEIPT_MESSAGE_KEYS = setOf(
+    "polished_dispatch",
+    "client_eta_msg",
+    "followup_draft",
+    "status_update",
+)
+
 /**
- * Verified execution receipt card rendered after `POST /ops/execute` completes.
+ * Verified execution receipt card rendered immediately after `POST /ops/confirm` succeeds,
+ * with Copy button + 1-tap Share / Email / Calendar Follow-Up connectors (zero OAuth).
  */
 @Composable
 fun ActionReceiptCard(
@@ -71,10 +85,26 @@ fun ActionReceiptCard(
     modifier: Modifier = Modifier,
 ) {
     val spatial = SpeakStreakTheme.spatial
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
+    val roomCorner = 12.dp
 
     when (result) {
         is OpsExecutionResult.Executed -> {
             val (badgeTint, badgeBg) = auditBadgeColors(result.auditId, spatial.isDark)
+            val dispatchMessage = remember(result.auditId, result.polishedDispatch, result.finalPayload) {
+                result.polishedDispatch.ifBlank {
+                    RECEIPT_MESSAGE_KEYS.firstNotNullOfOrNull { key ->
+                        result.finalPayload[key]?.toString()?.takeIf { it.isNotBlank() }
+                    }.orEmpty()
+                }
+            }
+            val structuredEntries = remember(result.auditId, result.finalPayload) {
+                result.finalPayload.entries.filter { (key, _) -> key !in RECEIPT_MESSAGE_KEYS }
+            }
+            val derivedSubject = remember(result.auditId, result.toolName, result.finalPayload) {
+                deriveDispatchSubject(result)
+            }
 
             SpatialGlassCard(
                 modifier = modifier
@@ -95,7 +125,7 @@ fun ActionReceiptCard(
                         AnimatedEmeraldCheckBadge()
                         Column {
                             Text(
-                                text = "Action Executed",
+                                text = "Action Confirmed",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = spatial.emerald,
                             )
@@ -126,7 +156,7 @@ fun ActionReceiptCard(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
                     text = result.summary,
@@ -134,17 +164,17 @@ fun ActionReceiptCard(
                     color = spatial.textPrimary,
                 )
 
-                if (result.finalPayload.isNotEmpty()) {
+                if (structuredEntries.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(roomCorner))
                             .background(spatial.elevatedSurface)
                             .border(
                                 width = 1.dp,
                                 brush = Brush.verticalGradient(colors = listOf(spatial.borderTop, spatial.borderBottom)),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(roomCorner),
                             )
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -157,7 +187,7 @@ fun ActionReceiptCard(
                             ),
                             color = spatial.emerald,
                         )
-                        result.finalPayload.forEach { (key, value) ->
+                        structuredEntries.forEach { (key, value) ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -178,15 +208,64 @@ fun ActionReceiptCard(
                     }
                 }
 
+                if (dispatchMessage.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(roomCorner))
+                            .background(spatial.elevatedSurface)
+                            .border(1.dp, spatial.borderTop, RoundedCornerShape(roomCorner))
+                            .padding(start = 12.dp, top = 8.dp, end = 6.dp, bottom = 12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "OUTGOING DISPATCH",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                color = spatial.emerald,
+                            )
+                            IconButton(
+                                onClick = {
+                                    clipboardManager.setText(AnnotatedString(dispatchMessage))
+                                    Toast.makeText(context, "Dispatch copied", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .testTag("receipt_copy_dispatch_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.ContentCopy,
+                                    contentDescription = "Copy dispatch message",
+                                    tint = spatial.textSecondary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            text = dispatchMessage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = spatial.textPrimary,
+                            modifier = Modifier.padding(end = 6.dp),
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Persisted Firestore verification footer matching Cloud Run /dashboard
+                // Persisted Firestore verification line matching web /dashboard
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(roomCorner))
                         .background(spatial.emerald.copy(alpha = 0.12f))
-                        .border(1.dp, spatial.emerald.copy(alpha = 0.30f), RoundedCornerShape(12.dp))
+                        .border(1.dp, spatial.emerald.copy(alpha = 0.30f), RoundedCornerShape(roomCorner))
                         .padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -198,7 +277,7 @@ fun ActionReceiptCard(
                             .background(spatial.emerald),
                     )
                     Text(
-                        text = "Persisted \u00b7 Firestore asia-south1",
+                        text = "Logged \u00b7 Firestore asia-south1",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
@@ -207,12 +286,87 @@ fun ActionReceiptCard(
                     )
                 }
 
+                // 3-Button Zero-OAuth External Dispatch Row: Share | Email | Follow-Up
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val sharePayload = dispatchMessage.ifBlank { result.summary }
+                    ReceiptConnectorButton(
+                        icon = Icons.Filled.Share,
+                        label = "Share",
+                        onClick = {
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, derivedSubject)
+                                putExtra(Intent.EXTRA_TEXT, sharePayload)
+                            }
+                            launchIntentSafely(
+                                context = context,
+                                intent = Intent.createChooser(sendIntent, "Share dispatch"),
+                                fallbackMessage = "No app available to share this message.",
+                            )
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("receipt_share_button"),
+                    )
+
+                    ReceiptConnectorButton(
+                        icon = Icons.Filled.Email,
+                        label = "Email",
+                        onClick = {
+                            val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                data = Uri.parse("mailto:")
+                                putExtra(Intent.EXTRA_SUBJECT, derivedSubject)
+                                putExtra(Intent.EXTRA_TEXT, sharePayload)
+                            }
+                            launchIntentSafely(
+                                context = context,
+                                intent = emailIntent,
+                                fallbackMessage = "No email client configured on this device.",
+                            )
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("receipt_email_button"),
+                    )
+
+                    ReceiptConnectorButton(
+                        icon = Icons.Filled.CalendarMonth,
+                        label = "Follow-Up",
+                        onClick = {
+                            val now = System.currentTimeMillis()
+                            val startMs = now + 24L * 60L * 60L * 1000L
+                            val calendarIntent = Intent(Intent.ACTION_INSERT).apply {
+                                data = CalendarContract.Events.CONTENT_URI
+                                putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMs)
+                                putExtra(CalendarContract.EXTRA_EVENT_END_TIME, startMs + 30L * 60L * 1000L)
+                                putExtra(CalendarContract.Events.TITLE, "[SpeakStreak] $derivedSubject")
+                                putExtra(
+                                    CalendarContract.Events.DESCRIPTION,
+                                    "$sharePayload\n\nAudit ID: ${result.auditId}",
+                                )
+                            }
+                            launchIntentSafely(
+                                context = context,
+                                intent = calendarIntent,
+                                fallbackMessage = "No calendar app available on this device.",
+                            )
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("receipt_followup_button"),
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Tactile3DButton(
                     onClick = onNewDispatch,
                     variant = SpatialButtonVariant.PRIMARY,
-                    cornerRadius = 12.dp,
+                    cornerRadius = roomCorner,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("ops_new_dispatch_button"),
@@ -265,7 +419,7 @@ fun ActionReceiptCard(
                 Tactile3DButton(
                     onClick = onNewDispatch,
                     variant = SpatialButtonVariant.NEUTRAL,
-                    cornerRadius = 12.dp,
+                    cornerRadius = roomCorner,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("ops_new_dispatch_button"),
@@ -280,6 +434,41 @@ fun ActionReceiptCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ReceiptConnectorButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spatial = SpeakStreakTheme.spatial
+    OutlinedButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, spatial.borderTop),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = spatial.elevatedSurface,
+            contentColor = spatial.textPrimary,
+        ),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+        modifier = modifier.height(42.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = spatial.emerald,
+            modifier = Modifier.size(15.dp),
+        )
+        Spacer(modifier = Modifier.width(5.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -313,216 +502,38 @@ private fun AnimatedEmeraldCheckBadge() {
         Icon(
             imageVector = Icons.Filled.CheckCircle,
             contentDescription = null,
-            tint = spatial.emeraldHighlight,
+            tint = spatial.emerald,
             modifier = Modifier.size(22.dp),
         )
     }
 }
 
-/**
- * Collapsible Firestore audit feed pulling live records from `GET /ops/actions`.
- */
-@Composable
-fun RecentOpsAuditLogSection(
-    expanded: Boolean,
-    actions: List<OpsActionRecord>,
-    isLoading: Boolean,
-    errorMessage: String?,
-    onToggleExpand: () -> Unit,
-    onRefresh: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val spatial = SpeakStreakTheme.spatial
-
-    SpatialGlassCard(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("recent_ops_audit_log_card"),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onToggleExpand),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.History,
-                    contentDescription = null,
-                    tint = spatial.emerald,
-                    modifier = Modifier.size(20.dp),
-                )
-                Column {
-                    Text(
-                        text = "Recent Ops Audit Log",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                        color = spatial.textPrimary,
-                    )
-                    Text(
-                        text = if (actions.isEmpty()) {
-                            "Tap to inspect live Firestore ops_actions"
-                        } else {
-                            "${actions.size} persisted records"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = spatial.textSecondary,
-                    )
-                }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onRefresh,
-                    enabled = !isLoading,
-                    modifier = Modifier.testTag("ops_refresh_audit_button"),
-                ) {
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = spatial.emeraldHighlight,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = "Refresh audit log",
-                            tint = spatial.emeraldHighlight,
-                        )
-                    }
-                }
-                Icon(
-                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = if (expanded) "Collapse" else "Expand",
-                    tint = spatial.textSecondary,
-                )
-            }
-        }
-
-        AnimatedVisibility(visible = expanded) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                HorizontalDivider(color = spatial.borderBottom)
-
-                if (!errorMessage.isNullOrBlank()) {
-                    Text(
-                        text = errorMessage,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = spatial.riskHighHighlight,
-                    )
-                } else if (actions.isEmpty() && !isLoading) {
-                    Text(
-                        text = "No Firestore ops_actions recorded yet.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = spatial.textSecondary,
-                    )
-                } else {
-                    actions.forEach { record ->
-                        AuditRecordRow(record = record)
-                    }
-                }
-            }
-        }
+private fun deriveDispatchSubject(result: OpsExecutionResult.Executed): String {
+    val p = result.finalPayload
+    val subject = p["subject"]?.toString()?.takeIf { it.isNotBlank() }
+    val orderId = p["order_id"]?.toString()?.takeIf { it.isNotBlank() }
+    val account = p["account_name"]?.toString()?.takeIf { it.isNotBlank() }
+    val service = p["service"]?.toString()?.takeIf { it.isNotBlank() }
+    return when {
+        subject != null -> "$subject (${result.auditId})"
+        orderId != null -> "SLA Update: $orderId (${result.auditId})"
+        account != null -> "Account Update: $account (${result.auditId})"
+        service != null -> "Incident Update: $service (${result.auditId})"
+        else -> "${formatOpsFieldLabel(result.toolName)} (${result.auditId})"
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AuditRecordRow(record: OpsActionRecord) {
-    val spatial = SpeakStreakTheme.spatial
-    val isHighRisk = record.riskTier.equals("HIGH", ignoreCase = true)
-    val riskColor = if (isHighRisk) spatial.riskHigh else spatial.riskMedium
-    val (badgeTint, badgeBg) = auditBadgeColors(record.auditId, spatial.isDark)
-    val previewSummary = record.payload.entries
-        .take(3)
-        .joinToString(" \u00b7 ") { (k, v) -> "$k=$v" }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(spatial.elevatedSurface)
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(colors = listOf(spatial.borderTop, spatial.borderBottom)),
-                shape = RoundedCornerShape(12.dp),
-            )
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(badgeBg)
-                    .border(1.dp, badgeTint.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = record.auditId,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.ExtraBold,
-                    ),
-                    color = badgeTint,
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(riskColor.copy(alpha = 0.15f))
-                    .border(1.dp, riskColor.copy(alpha = 0.4f), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = record.riskTier,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = riskColor,
-                )
-            }
-
-            Text(
-                text = record.toolName,
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                color = spatial.emeraldHighlight,
-                modifier = Modifier.align(Alignment.CenterVertically),
-            )
-        }
-
-        if (previewSummary.isNotBlank()) {
-            Text(
-                text = previewSummary,
-                style = MaterialTheme.typography.bodySmall,
-                color = spatial.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        Text(
-            text = "${record.status} \u00b7 ${record.speakerId} \u00b7 ${record.createdAt}",
-            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-            color = spatial.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+private fun launchIntentSafely(
+    context: android.content.Context,
+    intent: Intent,
+    fallbackMessage: String,
+) {
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, fallbackMessage, Toast.LENGTH_SHORT).show()
+    } catch (_: Exception) {
+        Toast.makeText(context, fallbackMessage, Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -538,6 +549,11 @@ private fun auditBadgeColors(auditId: String, isDark: Boolean): Pair<Color, Colo
             Color(0xFFDDD6FE) to Color(0x26A78BFA)
         } else {
             Color(0xFF5B21B6) to Color(0xFFEDE9FE)
+        }
+        upper.startsWith("UPD-") -> if (isDark) {
+            Color(0xFF93C5FD) to Color(0x2638BDF8)
+        } else {
+            Color(0xFF1D4ED8) to Color(0xFFDBEAFE)
         }
         else -> if (isDark) {
             Color(0xFF6EE7B7) to Color(0x2610B981)

@@ -31,8 +31,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,33 +51,64 @@ import com.speakstreak.app.ui.theme.SpatialGlassCard
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 import com.speakstreak.app.ui.theme.Tactile3DButton
 
+private val OUTBOUND_MESSAGE_KEYS = setOf(
+    "polished_dispatch",
+    "client_eta_msg",
+    "followup_draft",
+    "status_update",
+)
+
 /**
  * High-trust Action Ops human-in-the-loop governance card rendered when `/ops/propose` returns
- * `AWAITING_CONFIRMATION`. Tight 12.dp command-room geometry, monospace IDs/numbers, and crisp
- * Light & Dark Two Rooms semantic token contrast.
+ * `AWAITING_CONFIRMATION`. Separates structured parameters from the multi-line editable
+ * `polished_dispatch` message synced back to `/ops/confirm`.
  */
 @Composable
 fun ActionConfirmationCard(
     proposal: OpsProposalResult.AwaitingConfirmation,
     isExecuting: Boolean,
     errorMessage: String?,
-    onApprove: (Map<String, String>) -> Unit,
+    onApprove: (editedArgs: Map<String, String>, polishedDispatch: String) -> Unit,
     onReject: () -> Unit,
     modifier: Modifier = Modifier,
     spokenTranscript: String = "",
 ) {
     val spatial = SpeakStreakTheme.spatial
-    val isHighRisk = proposal.riskTier.equals("HIGH", ignoreCase = true)
-    val riskColor = if (isHighRisk) spatial.riskHigh else spatial.riskMedium
-    val riskPillTextColor = if (spatial.isDark) Color(0xFF0A1214) else Color.White
+    val riskUpper = proposal.riskTier.uppercase()
+    val riskColor = when (riskUpper) {
+        "HIGH" -> spatial.riskHigh
+        "LOW" -> spatial.emerald
+        else -> spatial.riskMedium
+    }
+    val riskPillTextColor = if (riskUpper == "LOW") {
+        spatial.onEmerald
+    } else if (spatial.isDark) {
+        Color(0xFF0A1214)
+    } else {
+        Color.White
+    }
     val roomCorner = 12.dp
+
+    val structuredEntries = remember(proposal.sessionId, proposal.approvalId) {
+        proposal.proposedArgs.entries.filter { (key, _) -> key !in OUTBOUND_MESSAGE_KEYS }
+    }
+    val messageKey = remember(proposal.sessionId, proposal.approvalId) {
+        OUTBOUND_MESSAGE_KEYS.firstOrNull { it in proposal.proposedArgs }
+    }
+    val initialDispatch = remember(proposal.sessionId, proposal.approvalId) {
+        val raw = messageKey?.let { proposal.proposedArgs[it]?.toString() }.orEmpty()
+        raw.ifBlank { proposal.proposedArgs["polished_dispatch"]?.toString().orEmpty() }
+    }
 
     val editableValues = remember(proposal.sessionId, proposal.approvalId) {
         mutableStateMapOf<String, String>().apply {
-            proposal.proposedArgs.forEach { (key, value) ->
+            structuredEntries.forEach { (key, value) ->
                 put(key, value.toString())
             }
         }
+    }
+    var polishedDispatchDraft by remember(proposal.sessionId, proposal.approvalId) {
+        mutableStateOf(initialDispatch)
     }
 
     SpatialGlassCard(
@@ -84,7 +118,6 @@ fun ActionConfirmationCard(
         contentPadding = PaddingValues(0.dp),
         accentBorderTint = riskColor,
     ) {
-        // 3.dp top risk accent bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -98,7 +131,6 @@ fun ActionConfirmationCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Optional transcript quote box ("You said ...")
             if (spokenTranscript.isNotBlank()) {
                 Column(
                     modifier = Modifier
@@ -125,7 +157,7 @@ fun ActionConfirmationCard(
                 }
             }
 
-            // Card header: Shield + tool title + solid HIGH / MEDIUM risk pill
+            // Header: ADK HUMAN GATE + tool title + solid HIGH / MEDIUM / LOW risk pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -174,7 +206,7 @@ fun ActionConfirmationCard(
                         .testTag("ops_risk_tier_pill"),
                 ) {
                     Text(
-                        text = proposal.riskTier.uppercase(),
+                        text = riskUpper,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.ExtraBold,
@@ -201,22 +233,19 @@ fun ActionConfirmationCard(
                 }
             }
 
-            // Editable parameter fields with readable label above & Monospace on IDs/numbers
+            // Structured parameter fields (monospace on IDs/numbers)
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                proposal.proposedArgs.entries.forEach { (key, originalValue) ->
+                structuredEntries.forEach { (key, originalValue) ->
                     val isNumericField = originalValue is Int ||
                         originalValue is Long ||
                         key == "delay_hours"
                     val isIdOrNumeric = isNumericField ||
                         key.contains("id", ignoreCase = true) ||
-                        key.contains("tier", ignoreCase = true) ||
+                        key.contains("urgency", ignoreCase = true) ||
+                        key.contains("severity", ignoreCase = true) ||
                         key.contains("hours", ignoreCase = true)
-                    val isLongText = key.contains("msg", ignoreCase = true) ||
-                        key.contains("draft", ignoreCase = true) ||
-                        key.contains("update", ignoreCase = true) ||
-                        key.contains("impact", ignoreCase = true)
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
@@ -229,9 +258,7 @@ fun ActionConfirmationCard(
                             value = editableValues[key] ?: "",
                             onValueChange = { updated -> editableValues[key] = updated },
                             enabled = !isExecuting,
-                            singleLine = !isLongText,
-                            minLines = if (isLongText) 2 else 1,
-                            maxLines = if (isLongText) 4 else 1,
+                            singleLine = true,
                             textStyle = if (isIdOrNumeric) {
                                 MaterialTheme.typography.bodyMedium.copy(
                                     fontFamily = FontFamily.Monospace,
@@ -262,6 +289,60 @@ fun ActionConfirmationCard(
                 }
             }
 
+            // Editable Outgoing Message (polished_dispatch) synced to /ops/confirm + receipt
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Outgoing Dispatch (polished_dispatch)",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = spatial.textPrimary,
+                    )
+                    Text(
+                        text = "Editable",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = spatial.emerald,
+                    )
+                }
+
+                OutlinedTextField(
+                    value = polishedDispatchDraft,
+                    onValueChange = { polishedDispatchDraft = it },
+                    enabled = !isExecuting,
+                    singleLine = false,
+                    minLines = 3,
+                    maxLines = 6,
+                    placeholder = {
+                        Text(
+                            text = "Edit outgoing message before confirming...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = spatial.textSecondary,
+                        )
+                    },
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    shape = RoundedCornerShape(roomCorner),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = spatial.emerald,
+                        unfocusedBorderColor = spatial.borderTop,
+                        focusedContainerColor = spatial.elevatedSurface,
+                        unfocusedContainerColor = spatial.elevatedSurface,
+                        disabledContainerColor = spatial.elevatedSurface,
+                        focusedTextColor = spatial.textPrimary,
+                        unfocusedTextColor = spatial.textPrimary,
+                        disabledTextColor = spatial.textSecondary,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ops_field_polished_dispatch"),
+                )
+            }
+
             if (!errorMessage.isNullOrBlank()) {
                 Text(
                     text = errorMessage,
@@ -270,7 +351,7 @@ fun ActionConfirmationCard(
                 )
             }
 
-            // Bottom row: quiet outlined Reject + Tactile3DButton Approve & Execute
+            // Bottom row: Reject + Approve & Execute
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -303,7 +384,14 @@ fun ActionConfirmationCard(
                 }
 
                 Tactile3DButton(
-                    onClick = { onApprove(editableValues.toMap()) },
+                    onClick = {
+                        val combinedArgs = LinkedHashMap<String, String>(editableValues)
+                        val trimmedDispatch = polishedDispatchDraft.trim()
+                        if (messageKey != null && trimmedDispatch.isNotEmpty()) {
+                            combinedArgs[messageKey] = trimmedDispatch
+                        }
+                        onApprove(combinedArgs, trimmedDispatch)
+                    },
                     enabled = !isExecuting,
                     variant = SpatialButtonVariant.PRIMARY,
                     cornerRadius = roomCorner,
@@ -319,7 +407,7 @@ fun ActionConfirmationCard(
                             color = spatial.onEmerald,
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "EXECUTING...")
+                        Text(text = "CONFIRMING...")
                     } else {
                         Icon(
                             imageVector = Icons.Filled.Bolt,
@@ -336,7 +424,7 @@ fun ActionConfirmationCard(
 }
 
 /**
- * Clean 12.dp command-room info card displayed when `/ops/propose` returns `NO_ACTION`.
+ * Clean 12.dp info card displayed when `/ops/propose` returns `NO_ACTION`.
  */
 @Composable
 fun ActionNoActionCard(

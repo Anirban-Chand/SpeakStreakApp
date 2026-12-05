@@ -51,8 +51,8 @@
     <string name="recorder_title_boss_format">%1$s · Boss Roleplay</string>
     <string name="scenario_prompt_label">Scenario Prompt</string>
     <string name="timer_sublabel_remaining">sec left</string>
-    <string name="status_listening">Listening on-device • ₹0 cloud audio</string>
-    <string name="status_ready">Ready • Tap mic or load sample</string>
+    <string name="status_listening">Listening \u2022 Zero cloud audio storage</string>
+    <string name="status_ready">Ready \u2022 Tap mic to speak</string>
     <string name="status_paused">Paused • Tap mic to resume</string>
     <string name="status_sample_loaded">Sample loaded • Edit text or get coaching</string>
     <string name="status_completed">Time\'s up • Review &amp; get coaching</string>
@@ -119,6 +119,6 @@
     <string name="action_ops_entry_title">Action Ops Mode</string>
     <string name="action_ops_entry_subtitle">Dispatch SLA, CRM &amp; P1 workflows via Cloud Run ADK</string>
     <string name="action_ops_sample_dispatch_cta">Try Sample Dispatch</string>
-    <string name="action_ops_propose_cta">PROPOSE ACTION</string>
-    <string name="action_ops_proposing_cta">PROPOSING ACTION...</string>
+    <string name="action_ops_propose_cta">Review &amp; Route</string>
+    <string name="action_ops_proposing_cta">Routing Action...</string>
 </resources>

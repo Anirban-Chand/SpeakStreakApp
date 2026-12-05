@@ -242,18 +242,23 @@ fun SpeakStreakNavHost(
                     }
                 },
                 onSelectSpeakingMode = viewModel::selectSpeakingMode,
-                onSelectOpsTrack = viewModel::selectOpsTrack,
-                onLoadSampleDispatch = viewModel::loadSampleDispatch,
+                onLoadExampleUtterance = viewModel::loadExampleUtterance,
                 onProposeOpsAction = viewModel::proposeOpsAction,
-                onApproveOpsAction = { editedArgs ->
-                    viewModel.executeOpsAction(approved = true, editedArgs = editedArgs)
+                onApproveOpsAction = { editedArgs, polishedDispatch ->
+                    viewModel.executeOpsAction(
+                        approved = true,
+                        editedArgs = editedArgs,
+                        polishedDispatch = polishedDispatch,
+                    )
                 },
                 onRejectOpsAction = {
-                    viewModel.executeOpsAction(approved = false, editedArgs = emptyMap())
+                    viewModel.executeOpsAction(
+                        approved = false,
+                        editedArgs = emptyMap(),
+                        polishedDispatch = null,
+                    )
                 },
                 onResetOpsDispatch = viewModel::resetOpsDispatch,
-                onToggleAuditLog = viewModel::toggleAuditLogExpanded,
-                onRefreshAuditLog = { viewModel.refreshRecentOpsActions() },
             )
         }
 

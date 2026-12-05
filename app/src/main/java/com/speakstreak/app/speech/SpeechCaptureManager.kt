@@ -539,24 +539,14 @@ class SpeechCaptureManager(
         }
         if (recognizer != null) return
 
-        val onDeviceAvailable = try {
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
-        } catch (_: Exception) {
-            false
-        }
-
-        val instance = if (onDeviceAvailable) {
-            isUsingOnDeviceRecognizer = true
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-        } else {
-            isUsingOnDeviceRecognizer = false
-            SpeechRecognizer.createSpeechRecognizer(context)
-        }
+        isUsingOnDeviceRecognizer = false
+        val instance = SpeechRecognizer.createSpeechRecognizer(context)
 
         SpeakStreakLogger.logFunctionCall(
             fn = "SpeechCaptureManager.ensureRecognizerInitializedOnMain",
             params = mapOf(
-                "recognizerMode" to if (isUsingOnDeviceRecognizer) "ON_DEVICE" else "STANDARD_FALLBACK",
+                "recognizerMode" to "NATIVE_OS_NETWORK_ASSISTED",
+                "preferOffline" to false,
                 "segmentedSessionEnabled" to AppConfig.STT_ENABLE_SEGMENTED_SESSION,
                 "formattingEnabled" to AppConfig.STT_ENABLE_FORMATTING,
             ),
@@ -583,6 +573,7 @@ class SpeechCaptureManager(
             )
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, AppConfig.STT_DEFAULT_LOCALE)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, AppConfig.STT_DEFAULT_LOCALE)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, AppConfig.STT_MAX_RESULTS)
             if (AppConfig.STT_ENABLE_FORMATTING) {
