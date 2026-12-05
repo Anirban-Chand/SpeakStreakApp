@@ -166,19 +166,19 @@ class ProgressStore(context: Context) {
     }
 
     /**
-     * Reads the persisted operator display name (`speaker_id`), defaulting to `android_demo`.
+     * Reads the persisted operator display name (`speaker_id`), defaulting to `"Guest Operator"`.
      */
     fun getSpeakerId(): String =
-        prefs.getString(AppConfig.PREF_KEY_SPEAKER_ID, "android_demo")
+        prefs.getString(AppConfig.PREF_KEY_SPEAKER_ID, AppConfig.DEFAULT_SPEAKER_ID)
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
-            ?: "android_demo"
+            ?: AppConfig.DEFAULT_SPEAKER_ID
 
     /**
      * Persists the operator display name (`speaker_id`) sent to Action Ops `/ops/propose`.
      */
     fun setSpeakerId(speakerId: String) {
-        val cleaned = speakerId.trim().ifEmpty { "android_demo" }
+        val cleaned = speakerId.trim().ifEmpty { AppConfig.DEFAULT_SPEAKER_ID }
         prefs.edit().putString(AppConfig.PREF_KEY_SPEAKER_ID, cleaned).apply()
     }
 

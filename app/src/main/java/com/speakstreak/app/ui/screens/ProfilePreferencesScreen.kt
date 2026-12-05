@@ -84,6 +84,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.data.ThemePreference
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.model.OpsTrack
@@ -126,7 +127,7 @@ fun ProfilePreferencesScreen(
     var draftOpsTrack by rememberSaveable(uiState.defaultOpsTrack) { mutableStateOf(uiState.defaultOpsTrack) }
     var draftLandingMode by rememberSaveable(uiState.defaultLandingMode) { mutableStateOf(uiState.defaultLandingMode) }
 
-    val hasUnsavedChanges = draftSpeakerId.trim().ifEmpty { "android_demo" } != uiState.speakerId ||
+    val hasUnsavedChanges = draftSpeakerId.trim().ifEmpty { AppConfig.DEFAULT_SPEAKER_ID } != uiState.speakerId ||
         draftTheme != uiState.themePreference ||
         draftSoundEnabled != uiState.isSoundEnabled ||
         draftOpsTrack != uiState.defaultOpsTrack ||
@@ -343,7 +344,7 @@ fun ProfilePreferencesScreen(
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                 keyboardActions = KeyboardActions(
                                     onDone = {
-                                        draftSpeakerId = draftSpeakerId.trim().ifEmpty { "android_demo" }
+                                        draftSpeakerId = draftSpeakerId.trim().ifEmpty { AppConfig.DEFAULT_SPEAKER_ID }
                                         isEditingName = false
                                         focusManager.clearFocus()
                                     },
@@ -398,7 +399,7 @@ fun ProfilePreferencesScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 OutlinedButton(
                                     onClick = {
-                                        draftSpeakerId = draftSpeakerId.trim().ifEmpty { "android_demo" }
+                                        draftSpeakerId = draftSpeakerId.trim().ifEmpty { AppConfig.DEFAULT_SPEAKER_ID }
                                         isEditingName = false
                                         focusManager.clearFocus()
                                     },
@@ -641,7 +642,7 @@ fun ProfilePreferencesScreen(
                         // Explicit tactile Save Preferences CTA
                         Tactile3DButton(
                             onClick = {
-                                val cleanedName = draftSpeakerId.trim().ifEmpty { "android_demo" }
+                                val cleanedName = draftSpeakerId.trim().ifEmpty { AppConfig.DEFAULT_SPEAKER_ID }
                                 draftSpeakerId = cleanedName
                                 nameSnapshotBeforeEdit = cleanedName
                                 isEditingName = false

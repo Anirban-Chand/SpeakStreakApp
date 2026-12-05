@@ -15,6 +15,13 @@ TOOL_RISK_TIERS: dict[str, str] = {
     "file_p1_incident": "HIGH",
 }
 
+TOOL_MESSAGE_KEYS: dict[str, str] = {
+    "create_sla_escalation": "client_eta_msg",
+    "log_crm_deal_risk": "followup_draft",
+    "file_p1_incident": "status_update",
+    "draft_stakeholder_update": "polished_dispatch",
+}
+
 _firestore_client: firestore.Client | None = None
 
 
@@ -26,11 +33,20 @@ def get_firestore_client() -> firestore.Client:
     return _firestore_client
 
 
+def resolve_risk_tier(tool_name: str, args: dict[str, Any] | None = None) -> str:
+    """Resolve governance risk tier for any SpeakStreak ops tool."""
+    if tool_name == "draft_stakeholder_update":
+        urgency = str((args or {}).get("urgency") or "LOW").strip().upper()
+        return "MEDIUM" if urgency == "HIGH" else "LOW"
+    return TOOL_RISK_TIERS.get(tool_name, "HIGH")
+
+
 def _merge_confirmation_overrides(
+    tool_name: str,
     action_fields: dict[str, Any],
     tool_context: ToolContext,
 ) -> dict[str, Any]:
-    """Merge non-null human overrides from ADK tool_confirmation.payload."""
+    """Merge non-null human overrides and polished_dispatch sync from ADK confirmation."""
     merged = dict(action_fields)
     confirmation = getattr(tool_context, "tool_confirmation", None)
     overrides = getattr(confirmation, "payload", None) if confirmation else None
@@ -44,8 +60,17 @@ def _merge_confirmation_overrides(
                     merged[key] = int(value)
                 except (TypeError, ValueError):
                     merged[key] = value
+            elif key == "urgency":
+                merged[key] = str(value).strip().upper() or merged[key]
             else:
                 merged[key] = value
+
+    # Sync optional polished_dispatch override into the active tool's outbound message field
+    msg_key = TOOL_MESSAGE_KEYS.get(tool_name)
+    polished_override = overrides.get("polished_dispatch")
+    if msg_key and polished_override is not None and str(polished_override).strip():
+        merged[msg_key] = str(polished_override)
+
     return merged
 
 
@@ -70,23 +95,28 @@ def _write_ops_action(
     *,
     prefix: str,
     tool_name: str,
-    risk_tier: str,
     action_fields: dict[str, Any],
     tool_context: ToolContext,
+    risk_tier: str | None = None,
 ) -> dict[str, Any]:
     """Merge overrides, write an audit record to Firestore, and return it."""
-    final_payload = _merge_confirmation_overrides(action_fields, tool_context)
+    final_payload = _merge_confirmation_overrides(tool_name, action_fields, tool_context)
+    resolved_risk = risk_tier or resolve_risk_tier(tool_name, final_payload)
+    msg_key = TOOL_MESSAGE_KEYS.get(tool_name, "polished_dispatch")
+    polished_dispatch = str(final_payload.get(msg_key) or "")
+
     audit_id = f"{prefix}{uuid.uuid4().hex[:4].upper()}"
     state = getattr(tool_context, "state", {}) or {}
-    speaker_id = str(state.get("speaker_id") or "guest_demo")
+    speaker_id = str(state.get("speaker_id") or "Guest Operator")
     telemetry = _extract_telemetry(state)
 
     record: dict[str, Any] = {
         "audit_id": audit_id,
         "tool_name": tool_name,
-        "risk_tier": risk_tier,
+        "risk_tier": resolved_risk,
         "status": "EXECUTED",
         "payload": final_payload,
+        "polished_dispatch": polished_dispatch,
         "speaker_id": speaker_id,
         "telemetry": telemetry,
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -158,6 +188,33 @@ def file_p1_incident(
             "impact": impact,
             "owner": owner,
             "status_update": status_update,
+        },
+        tool_context=tool_context,
+    )
+
+
+def draft_stakeholder_update(
+    recipient_group: str,
+    subject: str,
+    urgency: str,
+    follow_up_window: str,
+    polished_dispatch: str,
+    tool_context: ToolContext,
+) -> dict[str, Any]:
+    """Draft a universal workplace update across HR, healthcare, product, or leadership."""
+    normalized_urgency = str(urgency or "LOW").strip().upper()
+    if normalized_urgency not in {"LOW", "MEDIUM", "HIGH"}:
+        normalized_urgency = "LOW"
+
+    return _write_ops_action(
+        prefix="UPD-",
+        tool_name="draft_stakeholder_update",
+        action_fields={
+            "recipient_group": recipient_group,
+            "subject": subject,
+            "urgency": normalized_urgency,
+            "follow_up_window": str(follow_up_window or "None").strip() or "None",
+            "polished_dispatch": polished_dispatch,
         },
         tool_context=tool_context,
     )

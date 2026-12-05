@@ -99,7 +99,7 @@ data class SpeakStreakUiState(
     val coachingState: CoachingUiState = CoachingUiState.Idle,
     val speakingMode: SpeakingScreenMode = SpeakingScreenMode.PRACTICE,
     val opsState: OpsUiState = OpsUiState(),
-    val speakerId: String = "android_demo",
+    val speakerId: String = AppConfig.DEFAULT_SPEAKER_ID,
     val defaultOpsTrack: OpsTrack = OpsTrack.LOGISTICS,
     val defaultLandingMode: SpeakingScreenMode = SpeakingScreenMode.PRACTICE,
     val themePreference: ThemePreference = ThemePreference.LIGHT,

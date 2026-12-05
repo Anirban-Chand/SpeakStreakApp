@@ -301,7 +301,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         themePreference: ThemePreference,
         isSoundEnabled: Boolean = _uiState.value.isSoundEnabled,
     ) {
-        val cleanedSpeakerId = speakerId.trim().ifEmpty { "android_demo" }
+        val cleanedSpeakerId = speakerId.trim().ifEmpty { AppConfig.DEFAULT_SPEAKER_ID }
         SpeakStreakLogger.logFunctionCall(
             fn = "SpeakStreakViewModel.saveProfileSettings",
             params = mapOf(
@@ -1162,7 +1162,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 val result = opsAgentClient.proposeAction(
                     transcript = finalTranscript,
                     track = opsTrack.apiValue,
-                    speakerId = snapshot.speakerId.trim().ifEmpty { "android_demo" },
+                    speakerId = snapshot.speakerId.trim().ifEmpty { AppConfig.DEFAULT_SPEAKER_ID },
                     telemetry = telemetryMap,
                 )
                 soundEffectsManager.play(SoundEffect.ANSWER_CORRECT)

@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import asyncio
+import json
+import logging
+import os
 from typing import Any
+import urllib.request
 import uuid
 
 from fastapi import FastAPI, HTTPException, Query
@@ -12,14 +17,16 @@ from google.cloud import firestore
 from google.genai import types
 from pydantic import BaseModel, Field
 
-from speakstreak_agent.agent import ADK_MODEL, root_agent
+from speakstreak_agent.agent import root_agent
 from speakstreak_agent.tools import (
     OPS_ACTIONS_COLLECTION,
-    TOOL_RISK_TIERS,
+    TOOL_MESSAGE_KEYS,
     get_firestore_client,
+    resolve_risk_tier,
 )
 
 APP_NAME = "speakstreak_ops"
+logger = logging.getLogger("speakstreak_ops")
 
 app = FastAPI(title="SpeakStreak Action Ops Backend", version="1.0.0")
 app.add_middleware(
@@ -42,8 +49,8 @@ PENDING_APPROVALS: dict[str, dict[str, Any]] = {}
 
 class ProposeRequest(BaseModel):
     transcript: str
-    track: str = "LOGISTICS"
-    speaker_id: str = "guest_demo"
+    track: str = ""
+    speaker_id: str = "Guest Operator"
     telemetry: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -51,6 +58,45 @@ class ExecuteRequest(BaseModel):
     session_id: str
     approved: bool
     overrides: dict[str, Any] | None = None
+    polished_dispatch: str | None = None
+
+
+def _send_webhook_sync(url: str, payload: dict[str, str]) -> None:
+    """Best-effort blocking HTTP POST helper executed off the event loop."""
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=3) as resp:
+        resp.read()
+
+
+async def _dispatch_ops_webhook(
+    *,
+    webhook_url: str,
+    audit_id: str,
+    tool_name: str,
+    risk_tier: str,
+    speaker_id: str,
+    polished_dispatch: str,
+) -> None:
+    """Send non-blocking Slack/Chat/Discord/n8n compatible webhook notification."""
+    summary_text = (
+        f"[SpeakStreak Action Ops] {audit_id} | {tool_name} ({risk_tier} RISK) "
+        f"| Speaker: {speaker_id}\n"
+        f"{polished_dispatch}"
+    ).strip()
+    try:
+        await asyncio.to_thread(_send_webhook_sync, webhook_url, {"text": summary_text})
+    except Exception as exc:
+        logger.warning(
+            "OPS_WEBHOOK_URL notification failed for audit_id=%s: %s",
+            audit_id,
+            exc,
+        )
 
 
 def _unwrap_tool_response(raw_response: Any) -> dict[str, Any]:
@@ -65,13 +111,14 @@ def _unwrap_tool_response(raw_response: Any) -> dict[str, Any]:
 
 @app.get("/health")
 async def health() -> dict[str, str]:
-    return {"status": "ok", "model": ADK_MODEL}
+    return {"status": "ok"}
 
 
 @app.post("/ops/propose")
 async def propose_action(req: ProposeRequest) -> dict[str, Any]:
     session_id = str(uuid.uuid4())
-    user_id = req.speaker_id.strip() or "guest_demo"
+    user_id = req.speaker_id.strip() or "Guest Operator"
+    track_hint = req.track.strip()
 
     await session_service.create_session(
         app_name=APP_NAME,
@@ -80,17 +127,18 @@ async def propose_action(req: ProposeRequest) -> dict[str, Any]:
         state={
             "speaker_id": user_id,
             "telemetry": req.telemetry,
-            "track": req.track,
+            "track": track_hint,
         },
     )
 
+    prompt_text = (
+        f"Track Hint: {track_hint}\nTranscript: {req.transcript}"
+        if track_hint
+        else f"Transcript: {req.transcript}"
+    )
     user_content = types.Content(
         role="user",
-        parts=[
-            types.Part(
-                text=f"Track: {req.track}\nTranscript: {req.transcript}"
-            )
-        ],
+        parts=[types.Part(text=prompt_text)],
     )
 
     text_chunks: list[str] = []
@@ -112,7 +160,7 @@ async def propose_action(req: ProposeRequest) -> dict[str, Any]:
                 orig_name = orig_call.get("name", "")
                 orig_args = dict(orig_call.get("args") or {})
                 tool_confirmation = call_args.get("toolConfirmation") or {}
-                risk_tier = TOOL_RISK_TIERS.get(orig_name, "HIGH")
+                risk_tier = resolve_risk_tier(orig_name, orig_args)
                 approval_id = fn_call.id
                 invocation_id = event.invocation_id
 
@@ -146,14 +194,19 @@ async def propose_action(req: ProposeRequest) -> dict[str, Any]:
     }
 
 
+@app.post("/ops/confirm")
 @app.post("/ops/execute")
-async def execute_action(req: ExecuteRequest) -> dict[str, Any]:
+async def confirm_action(req: ExecuteRequest) -> dict[str, Any]:
     pending = PENDING_APPROVALS.get(req.session_id)
     if pending is None:
         raise HTTPException(
             status_code=404,
             detail=f"No pending approval found for session_id={req.session_id}",
         )
+
+    effective_overrides = dict(req.overrides or {})
+    if req.polished_dispatch is not None:
+        effective_overrides["polished_dispatch"] = req.polished_dispatch
 
     confirmation_content = types.Content(
         role="user",
@@ -164,7 +217,7 @@ async def execute_action(req: ExecuteRequest) -> dict[str, Any]:
                     name="adk_request_confirmation",
                     response={
                         "confirmed": req.approved,
-                        "payload": req.overrides or {},
+                        "payload": effective_overrides,
                     },
                 )
             )
@@ -199,8 +252,32 @@ async def execute_action(req: ExecuteRequest) -> dict[str, Any]:
             "summary": "Action cancelled by operator. No backend write occurred.",
         }
 
-    audit_id = tool_result.get("audit_id")
+    audit_id = str(tool_result.get("audit_id") or "")
     final_payload = tool_result.get("payload", pending["proposed_args"])
+    resolved_risk = str(
+        tool_result.get("risk_tier")
+        or resolve_risk_tier(pending["tool_name"], final_payload)
+    )
+    msg_key = TOOL_MESSAGE_KEYS.get(pending["tool_name"], "polished_dispatch")
+    polished_dispatch = str(
+        tool_result.get("polished_dispatch")
+        or final_payload.get(msg_key)
+        or ""
+    )
+
+    webhook_url = os.getenv("OPS_WEBHOOK_URL", "").strip()
+    if webhook_url:
+        asyncio.create_task(
+            _dispatch_ops_webhook(
+                webhook_url=webhook_url,
+                audit_id=audit_id,
+                tool_name=pending["tool_name"],
+                risk_tier=resolved_risk,
+                speaker_id=pending["user_id"],
+                polished_dispatch=polished_dispatch,
+            )
+        )
+
     summary = (
         " ".join(text_chunks).strip()
         or f"Executed {pending['tool_name']} with audit ID {audit_id}."
@@ -571,6 +648,12 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       border: 1px solid rgba(167, 139, 250, 0.38);
     }
 
+    .audit-upd {
+      background: var(--sky-soft);
+      color: #93c5fd;
+      border: 1px solid rgba(56, 189, 248, 0.38);
+    }
+
     .tool-name {
       font-family: var(--mono);
       font-size: 12px;
@@ -601,6 +684,12 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       background: var(--amber-soft);
       color: #fcd34d;
       border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+
+    .risk-low {
+      background: rgba(56, 189, 248, 0.14);
+      color: #93c5fd;
+      border: 1px solid rgba(56, 189, 248, 0.42);
     }
 
     .payload-chips {
@@ -722,7 +811,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       <div class="kpi-card accent-emerald">
         <span class="kpi-label">Raw Audio Sent to Cloud</span>
         <span class="kpi-value zero-burn">0.00 MB</span>
-        <span class="kpi-sub">(On-Device en-IN STT)</span>
+        <span class="kpi-sub">(Native OS STT &middot; Zero Enterprise Audio)</span>
       </div>
       <div class="kpi-card accent-emerald">
         <span class="kpi-label">Voice Transport Burn</span>
@@ -739,6 +828,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         <button class="filter-btn" data-filter="LOGISTICS">LOGISTICS / SLA</button>
         <button class="filter-btn" data-filter="SALES">SALES / CRM</button>
         <button class="filter-btn" data-filter="SRE">SRE / P1</button>
+        <button class="filter-btn" data-filter="GENERAL">GENERAL / UPDATE</button>
       </div>
       <span class="sync-meta" id="visibleCount">Showing 0 actions</span>
     </div>
@@ -768,7 +858,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 
   <script>
     (function () {
-      const MESSAGE_KEYS = new Set(["client_eta_msg", "followup_draft", "status_update"]);
+      const MESSAGE_KEYS = new Set(["client_eta_msg", "followup_draft", "status_update", "polished_dispatch"]);
       let activeFilter = "ALL";
       let latestActions = [];
       let initialLoadDone = false;
@@ -818,6 +908,9 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         if (activeFilter === "SRE") {
           return id.startsWith("INC-") || tool === "file_p1_incident";
         }
+        if (activeFilter === "GENERAL") {
+          return id.startsWith("UPD-") || tool === "draft_stakeholder_update";
+        }
         return true;
       }
 
@@ -825,21 +918,31 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         const id = String(auditId || "").toUpperCase();
         if (id.startsWith("CRM-")) return "audit-badge audit-crm";
         if (id.startsWith("INC-")) return "audit-badge audit-inc";
+        if (id.startsWith("UPD-")) return "audit-badge audit-upd";
         return "audit-badge audit-sla";
       }
 
-      function renderPayloadCell(payload) {
-        const entries = Object.entries(payload || {});
-        if (entries.length === 0) {
+      function renderPayloadCell(action) {
+        const payload = action && action.payload ? action.payload : {};
+        const topDispatch = action && action.polished_dispatch ? String(action.polished_dispatch) : "";
+        const entries = Object.entries(payload);
+        if (entries.length === 0 && !topDispatch) {
           return '<span class="time-cell">—</span>';
         }
         const chips = [];
         const messages = [];
+        const seenMessages = new Set();
+        if (topDispatch) {
+          messages.push('<div class="msg-quote">' + escapeHtml(topDispatch) + "</div>");
+          seenMessages.add(topDispatch);
+        }
         for (const [k, v] of entries) {
           if (MESSAGE_KEYS.has(k)) {
-            messages.push(
-              '<div class="msg-quote">' + escapeHtml(v) + "</div>"
-            );
+            const msgText = String(v == null ? "" : v);
+            if (msgText && !seenMessages.has(msgText)) {
+              messages.push('<div class="msg-quote">' + escapeHtml(msgText) + "</div>");
+              seenMessages.add(msgText);
+            }
           } else {
             chips.push(
               '<span class="kv-chip">' +
@@ -897,16 +1000,20 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
             const auditId = String(action.audit_id || "—");
             const isFlashing = (flashingUntil.get(auditId) || 0) > now;
             const riskTier = String(action.risk_tier || "MEDIUM").toUpperCase();
-            const riskClass = riskTier === "HIGH" ? "risk-pill risk-high" : "risk-pill risk-medium";
+            const riskClass = riskTier === "HIGH"
+              ? "risk-pill risk-high"
+              : riskTier === "LOW"
+                ? "risk-pill risk-low"
+                : "risk-pill risk-medium";
             const createdRaw = String(action.created_at || "");
-            const speaker = String(action.speaker_id || "guest_demo");
+            const speaker = String(action.speaker_id || "Guest Operator");
 
             return (
               '<tr class="' + (isFlashing ? "flash-new" : "") + '">' +
                 '<td><span class="' + badgeClassForAuditId(auditId) + '">' + escapeHtml(auditId) + "</span></td>" +
                 '<td><span class="tool-name">' + escapeHtml(action.tool_name || "—") + "</span></td>" +
                 '<td><span class="' + riskClass + '">' + escapeHtml(riskTier) + "</span></td>" +
-                "<td>" + renderPayloadCell(action.payload) + "</td>" +
+                "<td>" + renderPayloadCell(action) + "</td>" +
                 "<td>" + renderTelemetryCell(action.telemetry) + "</td>" +
                 '<td class="time-cell" title="' + escapeHtml(createdRaw) + '">' +
                   escapeHtml(relativeTime(createdRaw)) +

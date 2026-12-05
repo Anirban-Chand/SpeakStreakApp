@@ -402,6 +402,9 @@ object AppConfig {
     /** SharedPreferences key storing the operator display name / speaker_id sent to Action Ops. */
     const val PREF_KEY_SPEAKER_ID: String = "speaker_id"
 
+    /** Default operator display name / speaker_id when none is saved yet. */
+    const val DEFAULT_SPEAKER_ID: String = "Guest Operator"
+
     /** SharedPreferences key storing the default Action Ops role track (`LOGISTICS`, `SALES`, `SRE_OPS`). */
     const val PREF_KEY_DEFAULT_OPS_TRACK: String = "default_ops_track"
 
