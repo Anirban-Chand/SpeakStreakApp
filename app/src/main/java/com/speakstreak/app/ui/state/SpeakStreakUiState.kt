@@ -27,6 +27,8 @@ import com.speakstreak.app.model.CoachingResult
 import com.speakstreak.app.model.DrillPrompt
 import com.speakstreak.app.model.Lesson
 import com.speakstreak.app.model.LessonType
+import com.speakstreak.app.model.OpsUiState
+import com.speakstreak.app.model.SpeakingScreenMode
 import com.speakstreak.app.model.SpeechTelemetry
 import com.speakstreak.app.speech.SpeechCaptureState
 import com.speakstreak.app.speech.SpeechModelState
@@ -92,6 +94,8 @@ data class SpeakStreakUiState(
     val measuredLongestPauseMs: Long? = null,
     val transcriptErrorMessage: String? = null,
     val coachingState: CoachingUiState = CoachingUiState.Idle,
+    val speakingMode: SpeakingScreenMode = SpeakingScreenMode.PRACTICE,
+    val opsState: OpsUiState = OpsUiState(),
 ) {
     /** Full transcript displayed in the editor, joining committed text with active partial speech. */
     val displayTranscript: String

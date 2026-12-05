@@ -119,6 +119,11 @@ fun SpeakStreakNavHost(
                     }
                 },
                 onSpeakPepTalk = viewModel::toggleCharacterVoice,
+                onOpenActionOps = {
+                    SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.openActionOps")
+                    viewModel.openActionOpsMode()
+                    navController.navigate(ROUTE_DRILL_RECORDER)
+                },
             )
         }
 
@@ -182,6 +187,19 @@ fun SpeakStreakNavHost(
                         navController.navigate(ROUTE_COACHING_RESULT)
                     }
                 },
+                onSelectSpeakingMode = viewModel::selectSpeakingMode,
+                onSelectOpsTrack = viewModel::selectOpsTrack,
+                onLoadSampleDispatch = viewModel::loadSampleDispatch,
+                onProposeOpsAction = viewModel::proposeOpsAction,
+                onApproveOpsAction = { editedArgs ->
+                    viewModel.executeOpsAction(approved = true, editedArgs = editedArgs)
+                },
+                onRejectOpsAction = {
+                    viewModel.executeOpsAction(approved = false, editedArgs = emptyMap())
+                },
+                onResetOpsDispatch = viewModel::resetOpsDispatch,
+                onToggleAuditLog = viewModel::toggleAuditLogExpanded,
+                onRefreshAuditLog = { viewModel.refreshRecentOpsActions() },
             )
         }
 

@@ -34,6 +34,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -58,15 +59,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -94,13 +106,20 @@ import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.model.Lesson
 import com.speakstreak.app.model.LessonType
+import com.speakstreak.app.model.OpsProposalResult
+import com.speakstreak.app.model.OpsTrack
+import com.speakstreak.app.model.SpeakingScreenMode
 import com.speakstreak.app.speech.SpeechCaptureState
 import com.speakstreak.app.speech.SpeechModelState
+import com.speakstreak.app.ui.components.ActionConfirmationCard
+import com.speakstreak.app.ui.components.ActionNoActionCard
+import com.speakstreak.app.ui.components.ActionReceiptCard
 import com.speakstreak.app.ui.components.CharacterStageMode
 import com.speakstreak.app.ui.components.Duo3DButton
 import com.speakstreak.app.ui.components.Duo3DCard
 import com.speakstreak.app.ui.components.DuoButtonStyle
 import com.speakstreak.app.ui.components.InteractiveCharacterStage
+import com.speakstreak.app.ui.components.RecentOpsAuditLogSection
 import com.speakstreak.app.ui.state.SpeakStreakUiState
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 import java.util.Locale
@@ -130,10 +149,21 @@ fun DrillRecorderScreen(
     onTranscriptChange: (String) -> Unit,
     onToggleSampleSpeech: (Boolean) -> Unit,
     onGetCoaching: () -> Unit,
+    onSelectSpeakingMode: (SpeakingScreenMode) -> Unit = {},
+    onSelectOpsTrack: (OpsTrack) -> Unit = {},
+    onLoadSampleDispatch: () -> Unit = {},
+    onProposeOpsAction: () -> Unit = {},
+    onApproveOpsAction: (Map<String, String>) -> Unit = {},
+    onRejectOpsAction: () -> Unit = {},
+    onResetOpsDispatch: () -> Unit = {},
+    onToggleAuditLog: () -> Unit = {},
+    onRefreshAuditLog: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val lesson = uiState.activeLesson
     val isBossRoleplay = lesson.type == LessonType.BOSS_ROLEPLAY
+    val isActionOps = uiState.speakingMode == SpeakingScreenMode.ACTION_OPS
+    val opsState = uiState.opsState
 
     LaunchedEffect(lesson.id) {
         SpeakStreakLogger.logFunctionCall(
@@ -186,21 +216,35 @@ fun DrillRecorderScreen(
         0f
     }
 
+    val showOpsBottomProposeBar = isActionOps &&
+        opsState.proposalResult !is OpsProposalResult.AwaitingConfirmation &&
+        opsState.executionResult == null
+
     Scaffold(
         topBar = {
             RecorderLessonTopBar(
                 lesson = lesson,
                 frameworkLabel = uiState.activePrompt.framework.displayName,
                 canRequestCoaching = uiState.canRequestCoaching,
+                speakingMode = uiState.speakingMode,
+                onSelectSpeakingMode = onSelectSpeakingMode,
                 onBack = onBack,
             )
         },
         bottomBar = {
-            RecorderBottomCtaBar(
-                canRequestCoaching = uiState.canRequestCoaching,
-                isBossRoleplay = isBossRoleplay,
-                onGetCoaching = onGetCoaching,
-            )
+            if (!isActionOps) {
+                RecorderBottomCtaBar(
+                    canRequestCoaching = uiState.canRequestCoaching,
+                    isBossRoleplay = isBossRoleplay,
+                    onGetCoaching = onGetCoaching,
+                )
+            } else if (showOpsBottomProposeBar) {
+                ActionOpsBottomProposeBar(
+                    canPropose = uiState.canRequestCoaching && !opsState.isProposing,
+                    isProposing = opsState.isProposing,
+                    onPropose = onProposeOpsAction,
+                )
+            }
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
@@ -218,51 +262,129 @@ fun DrillRecorderScreen(
                     .padding(horizontal = 18.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // Interactive Upper-Body Character Stage + Scenario Bubble + en-IN Speaker Button
-                InteractiveCharacterStage(
-                    character = lesson.character,
-                    roleLabel = lesson.characterRoleLabel,
-                    stageMode = stageMode,
-                    dialogueText = uiState.activePrompt.scenarioText,
-                    isSpeakingTts = uiState.isCharacterSpeaking,
-                    liveSpeechEnergy = liveSpeechEnergy,
-                    onToggleSpeak = onToggleCharacterVoice,
-                    headlineBadge = if (isBossRoleplay) {
-                        stringResource(
-                            R.string.recorder_title_boss_format,
-                            uiState.selectedTrack.title,
+                if (!isActionOps) {
+                    // Interactive Upper-Body Character Stage + Scenario Bubble + en-IN Speaker Button
+                    InteractiveCharacterStage(
+                        character = lesson.character,
+                        roleLabel = lesson.characterRoleLabel,
+                        stageMode = stageMode,
+                        dialogueText = uiState.activePrompt.scenarioText,
+                        isSpeakingTts = uiState.isCharacterSpeaking,
+                        liveSpeechEnergy = liveSpeechEnergy,
+                        onToggleSpeak = onToggleCharacterVoice,
+                        headlineBadge = if (isBossRoleplay) {
+                            stringResource(
+                                R.string.recorder_title_boss_format,
+                                uiState.selectedTrack.title,
+                            )
+                        } else {
+                            stringResource(
+                                R.string.recorder_title_voice_format,
+                                uiState.selectedTrack.title,
+                            )
+                        },
+                    )
+
+                    // Timer Ring + 3D Mic Control + Status Pill Card
+                    TimerAndMicDeckCard(
+                        uiState = uiState,
+                        isBossRoleplay = isBossRoleplay,
+                        onToggleMic = handleMicToggle,
+                    )
+
+                    // Prominent "Try Sample Speech" Toggle Card
+                    SampleSpeechToggleCard(
+                        enabled = uiState.isSampleSpeechEnabled,
+                        sampleDurationSeconds = uiState.activePrompt.sampleDurationSeconds,
+                        samplePauseSeconds = uiState.activePrompt.sampleLongestPauseMs / 1_000.0,
+                        onToggle = onToggleSampleSpeech,
+                    )
+
+                    // Live Editable Transcript Box + Word & Filler Badges
+                    TranscriptEditorCard(
+                        transcript = uiState.displayTranscript,
+                        wordCount = uiState.wordCount,
+                        fillerCount = uiState.liveFillerCount,
+                        errorMessage = uiState.transcriptErrorMessage,
+                        onTranscriptChange = onTranscriptChange,
+                    )
+                } else {
+                    ActionOpsTrackSelectorCard(
+                        selectedTrack = opsState.selectedOpsTrack,
+                        onSelectTrack = onSelectOpsTrack,
+                        onLoadSampleDispatch = onLoadSampleDispatch,
+                    )
+
+                    // Reuse identical zero-burn en-IN STT + 60s timer + mic deck
+                    TimerAndMicDeckCard(
+                        uiState = uiState,
+                        isBossRoleplay = false,
+                        onToggleMic = handleMicToggle,
+                    )
+
+                    // Reuse identical live transcript + word/filler telemetry badges
+                    TranscriptEditorCard(
+                        transcript = uiState.displayTranscript,
+                        wordCount = uiState.wordCount,
+                        fillerCount = uiState.liveFillerCount,
+                        errorMessage = uiState.transcriptErrorMessage,
+                        onTranscriptChange = onTranscriptChange,
+                    )
+
+                    if (!opsState.opsErrorMessage.isNullOrBlank() &&
+                        opsState.proposalResult !is OpsProposalResult.AwaitingConfirmation
+                    ) {
+                        val ext = SpeakStreakTheme.extendedColors
+                        Duo3DCard(
+                            containerColor = ext.wrongBannerBg,
+                            borderColor = ext.coralRed,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        ) {
+                            Text(
+                                text = opsState.opsErrorMessage,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                color = ext.coralRed,
+                            )
+                        }
+                    }
+
+                    when (val proposal = opsState.proposalResult) {
+                        is OpsProposalResult.AwaitingConfirmation -> {
+                            ActionConfirmationCard(
+                                proposal = proposal,
+                                isExecuting = opsState.isExecuting,
+                                errorMessage = opsState.opsErrorMessage,
+                                onApprove = onApproveOpsAction,
+                                onReject = onRejectOpsAction,
+                            )
+                        }
+
+                        is OpsProposalResult.NoAction -> {
+                            ActionNoActionCard(
+                                message = proposal.message,
+                                onRespeak = onResetOpsDispatch,
+                            )
+                        }
+
+                        null -> Unit
+                    }
+
+                    opsState.executionResult?.let { receipt ->
+                        ActionReceiptCard(
+                            result = receipt,
+                            onNewDispatch = onResetOpsDispatch,
                         )
-                    } else {
-                        stringResource(
-                            R.string.recorder_title_voice_format,
-                            uiState.selectedTrack.title,
-                        )
-                    },
-                )
+                    }
 
-                // Timer Ring + 3D Mic Control + Status Pill Card
-                TimerAndMicDeckCard(
-                    uiState = uiState,
-                    isBossRoleplay = isBossRoleplay,
-                    onToggleMic = handleMicToggle,
-                )
-
-                // Prominent "Try Sample Speech" Toggle Card
-                SampleSpeechToggleCard(
-                    enabled = uiState.isSampleSpeechEnabled,
-                    sampleDurationSeconds = uiState.activePrompt.sampleDurationSeconds,
-                    samplePauseSeconds = uiState.activePrompt.sampleLongestPauseMs / 1_000.0,
-                    onToggle = onToggleSampleSpeech,
-                )
-
-                // Live Editable Transcript Box + Word & Filler Badges
-                TranscriptEditorCard(
-                    transcript = uiState.displayTranscript,
-                    wordCount = uiState.wordCount,
-                    fillerCount = uiState.liveFillerCount,
-                    errorMessage = uiState.transcriptErrorMessage,
-                    onTranscriptChange = onTranscriptChange,
-                )
+                    RecentOpsAuditLogSection(
+                        expanded = opsState.isAuditLogExpanded,
+                        actions = opsState.recentActions,
+                        isLoading = opsState.isLoadingActions,
+                        errorMessage = opsState.actionsErrorMessage,
+                        onToggleExpand = onToggleAuditLog,
+                        onRefresh = onRefreshAuditLog,
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
             }
@@ -278,14 +400,18 @@ fun DrillRecorderScreen(
  * @param canRequestCoaching True when 3+ words have been captured.
  * @param onBack Callback returning to HomePathScreen.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RecorderLessonTopBar(
     lesson: Lesson,
     frameworkLabel: String,
     canRequestCoaching: Boolean,
+    speakingMode: SpeakingScreenMode,
+    onSelectSpeakingMode: (SpeakingScreenMode) -> Unit,
     onBack: () -> Unit,
 ) {
     val ext = SpeakStreakTheme.extendedColors
+    val isActionOps = speakingMode == SpeakingScreenMode.ACTION_OPS
     val animatedProgress by animateFloatAsState(
         targetValue = if (canRequestCoaching) 0.78f else 0.35f,
         animationSpec = tween(
@@ -301,6 +427,7 @@ private fun RecorderLessonTopBar(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -313,21 +440,92 @@ private fun RecorderLessonTopBar(
                 onClick = onBack,
             )
 
-            LinearProgressIndicator(
-                progress = { animatedProgress },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(14.dp)
-                    .clip(RoundedCornerShape(50)),
-                color = if (lesson.awardsCrown) ext.masteryPurple else ext.featherGreen,
-                trackColor = ext.cardLip,
-            )
+            if (!isActionOps) {
+                LinearProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(14.dp)
+                        .clip(RoundedCornerShape(50)),
+                    color = if (lesson.awardsCrown) ext.masteryPurple else ext.featherGreen,
+                    trackColor = ext.cardLip,
+                )
 
-            FrameworkBadgePill(frameworkLabel = frameworkLabel)
+                FrameworkBadgePill(frameworkLabel = frameworkLabel)
 
-            XpBadgePill(
-                xpText = stringResource(R.string.path_xp_pill_format, lesson.xpReward),
-            )
+                XpBadgePill(
+                    xpText = stringResource(R.string.path_xp_pill_format, lesson.xpReward),
+                )
+            } else {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Shield,
+                        contentDescription = null,
+                        tint = ext.skyBlue,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = "SpeakStreak Action Ops",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ext.featherGreen.copy(alpha = 0.14f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = "Zero-Burn STT",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = ext.featherGreen,
+                    )
+                }
+            }
+        }
+
+        val modes = SpeakingScreenMode.entries
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("speaking_mode_segmented_toggle"),
+        ) {
+            modes.forEachIndexed { index, mode ->
+                val selected = speakingMode == mode
+                SegmentedButton(
+                    selected = selected,
+                    onClick = { onSelectSpeakingMode(mode) },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = modes.size,
+                    ),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = if (mode == SpeakingScreenMode.ACTION_OPS) {
+                            ext.skyBlue.copy(alpha = 0.2f)
+                        } else {
+                            ext.featherGreen.copy(alpha = 0.2f)
+                        },
+                        activeContentColor = if (mode == SpeakingScreenMode.ACTION_OPS) {
+                            ext.skyBlue
+                        } else {
+                            ext.featherGreen
+                        },
+                        inactiveContainerColor = ext.cardFace,
+                        inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                    modifier = Modifier.testTag("mode_tab_${mode.name}"),
+                ) {
+                    Text(
+                        text = mode.label,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    )
+                }
+            }
         }
     }
 }
@@ -804,6 +1002,164 @@ private fun RecorderBottomCtaBar(
                 text = stringResource(R.string.cta_get_coaching),
                 letterSpacing = 0.6.sp,
             )
+        }
+    }
+}
+
+@Composable
+private fun ActionOpsTrackSelectorCard(
+    selectedTrack: OpsTrack,
+    onSelectTrack: (OpsTrack) -> Unit,
+    onLoadSampleDispatch: () -> Unit,
+) {
+    val ext = SpeakStreakTheme.extendedColors
+
+    Duo3DCard(
+        containerColor = ext.cardFace,
+        borderColor = ext.cardLip,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Bolt,
+                    contentDescription = null,
+                    tint = ext.skyBlue,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = "Dispatch Track",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            Duo3DButton(
+                onClick = onLoadSampleDispatch,
+                style = DuoButtonStyle.BLUE,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.testTag("try_sample_dispatch_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.action_ops_sample_dispatch_cta),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OpsTrack.entries.forEach { track ->
+                val selected = track == selectedTrack
+                FilterChip(
+                    selected = selected,
+                    onClick = { onSelectTrack(track) },
+                    label = {
+                        Column {
+                            Text(
+                                text = track.chipTitle,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            )
+                            Text(
+                                text = track.actionLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = ext.skyBlue.copy(alpha = 0.2f),
+                        selectedLabelColor = ext.skyBlue,
+                        containerColor = ext.surfaceElevated,
+                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = selected,
+                        borderColor = ext.cardLip,
+                        selectedBorderColor = ext.skyBlue,
+                    ),
+                    modifier = Modifier.testTag("ops_track_chip_${track.name}"),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionOpsBottomProposeBar(
+    canPropose: Boolean,
+    isProposing: Boolean,
+    onPropose: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (!canPropose && !isProposing) {
+            Text(
+                text = "Speak or tap Try Sample Dispatch (at least 3 words) to propose an action",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
+
+        Duo3DButton(
+            onClick = onPropose,
+            enabled = canPropose,
+            style = DuoButtonStyle.BLUE,
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .testTag("propose_action_button"),
+        ) {
+            if (isProposing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.5.dp,
+                    color = Color.White,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.action_ops_proposing_cta),
+                    letterSpacing = 0.6.sp,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.Send,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.action_ops_propose_cta),
+                    letterSpacing = 0.6.sp,
+                )
+            }
         }
     }
 }

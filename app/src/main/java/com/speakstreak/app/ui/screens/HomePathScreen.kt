@@ -50,6 +50,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -85,6 +87,7 @@ import com.speakstreak.app.model.Lesson
 import com.speakstreak.app.ui.components.CharacterArmPose
 import com.speakstreak.app.ui.components.CharacterAvatar
 import com.speakstreak.app.ui.components.DomainTopBar
+import com.speakstreak.app.ui.components.Duo3DCard
 import com.speakstreak.app.ui.components.DuoLessonNode
 import com.speakstreak.app.ui.components.LessonPathConnector
 import com.speakstreak.app.ui.state.SpeakStreakUiState
@@ -111,6 +114,7 @@ fun HomePathScreen(
     onToggleTheme: () -> Unit,
     onSelectLesson: (Lesson) -> Unit,
     onSpeakPepTalk: (String, CoachCharacter) -> Unit,
+    onOpenActionOps: () -> Unit = {},
 ) {
     LaunchedEffect(uiState.selectedTrack) {
         SpeakStreakLogger.logFunctionCall(
@@ -178,6 +182,11 @@ fun HomePathScreen(
                     ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    item(key = "action_ops_shortcut_${activeTrack.name}") {
+                        ActionOpsShortcutBanner(onClick = onOpenActionOps)
+                        Spacer(modifier = Modifier.height(14.dp))
+                    }
+
                     item(key = "header_${activeTrack.name}") {
                         StaggeredPathEntrance(staggerIndex = 0, trackKey = activeTrack) {
                             UnitHeaderBanner(
@@ -212,6 +221,58 @@ fun HomePathScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ActionOpsShortcutBanner(onClick: () -> Unit) {
+    val ext = SpeakStreakTheme.extendedColors
+    Duo3DCard(
+        containerColor = ext.cardFace,
+        borderColor = ext.skyBlue,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .testTag("home_action_ops_shortcut"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(ext.skyBlue.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Bolt,
+                    contentDescription = null,
+                    tint = ext.skyBlue,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.action_ops_entry_title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.action_ops_entry_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                imageVector = Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = ext.skyBlue,
+            )
         }
     }
 }

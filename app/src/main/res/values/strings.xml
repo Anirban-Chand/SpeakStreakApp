@@ -114,4 +114,11 @@
     <string name="cta_retry_coaching">RETRY COACHING</string>
     <string name="error_empty_response">Gemini returned an empty coaching response. Please retry.</string>
     <string name="error_timeout">Coaching request timed out. Please check your connection and retry.</string>
+
+    <!-- Action Ops Mode -->
+    <string name="action_ops_entry_title">Action Ops Mode</string>
+    <string name="action_ops_entry_subtitle">Dispatch SLA, CRM &amp; P1 workflows via Cloud Run ADK</string>
+    <string name="action_ops_sample_dispatch_cta">Try Sample Dispatch</string>
+    <string name="action_ops_propose_cta">PROPOSE ACTION</string>
+    <string name="action_ops_proposing_cta">PROPOSING ACTION...</string>
 </resources>

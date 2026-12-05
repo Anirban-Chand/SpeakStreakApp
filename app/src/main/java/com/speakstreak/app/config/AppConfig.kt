@@ -55,6 +55,16 @@ object AppConfig {
     const val COACHING_TIMEOUT_MS: Long = 60_000L
 
     // -------------------------------------------------------------------------
+    // Action Ops Cloud Run ADK Backend Configuration
+    // -------------------------------------------------------------------------
+
+    /** Live Cloud Run URL for the SpeakStreak Action Ops ADK backend. */
+    const val OPS_AGENT_BASE_URL: String = "https://speakstreak-ops-agent-164394914797.asia-south1.run.app"
+
+    /** Connect and read timeout (milliseconds) for Action Ops HTTP calls. */
+    const val OPS_AGENT_TIMEOUT_MS: Int = 30_000
+
+    // -------------------------------------------------------------------------
     // Android API 33+ Indian English On-Device STT Configuration
     // -------------------------------------------------------------------------
 
