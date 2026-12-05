@@ -53,7 +53,7 @@ import com.speakstreak.app.model.OpsTrack
 import com.speakstreak.app.model.PaceStatus
 import com.speakstreak.app.model.SpeakingScreenMode
 import com.speakstreak.app.model.SpeechTelemetry
-import com.speakstreak.app.speech.CharacterVoicePlayer
+import com.speakstreak.app.speech.PersonaAudioPlayer
 import com.speakstreak.app.speech.SpeechCaptureListener
 import com.speakstreak.app.speech.SpeechCaptureManager
 import com.speakstreak.app.speech.SpeechCaptureState
@@ -117,7 +117,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     private var opsExecutionJob: Job? = null
     private var opsActionsJob: Job? = null
 
-    private val characterVoicePlayer = CharacterVoicePlayer(
+    private val characterVoicePlayer = PersonaAudioPlayer(
         context = application.applicationContext,
         onSpeakingStateChanged = { speaking ->
             _uiState.update { current ->
