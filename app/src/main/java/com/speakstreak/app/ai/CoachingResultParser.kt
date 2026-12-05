@@ -23,6 +23,7 @@ package com.speakstreak.app.ai
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.model.CoachingResult
 import com.speakstreak.app.model.DrillPrompt
+import com.speakstreak.app.model.ExecutiveVocabUpgrade
 import com.speakstreak.app.model.FrameworkStepFeedback
 import com.speakstreak.app.model.GrammarCorrection
 import com.speakstreak.app.model.SpeakingFramework
@@ -108,6 +109,7 @@ object CoachingResultParser {
         }
 
         val grammarCorrections = parseGrammarCorrections(json)
+        val vocabUpgrades = parseExecutiveVocabUpgrades(json)
         val rawGrammarSummary = json.optString("grammar_summary").trim()
         val resolvedGrammarSummary = rawGrammarSummary.ifBlank {
             if (grammarCorrections.isEmpty()) {
@@ -128,6 +130,7 @@ object CoachingResultParser {
             frameworkSteps = parsedSteps.take(4),
             grammarSummary = resolvedGrammarSummary,
             grammarCorrections = grammarCorrections,
+            executiveVocabUpgrades = vocabUpgrades,
         )
     }
 
@@ -156,6 +159,32 @@ object CoachingResultParser {
                         original = original,
                         corrected = corrected,
                         reason = reason.ifBlank { "Sharper workplace phrasing." },
+                    ),
+                )
+            }
+        }
+        return parsed.take(3)
+    }
+
+    private fun parseExecutiveVocabUpgrades(json: JSONObject): List<ExecutiveVocabUpgrade> {
+        if (json.isNull("executive_vocab_upgrades")) return emptyList()
+        val array = json.optJSONArray("executive_vocab_upgrades") ?: return emptyList()
+        val parsed = mutableListOf<ExecutiveVocabUpgrade>()
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            val weakPhrase = item.optString("weak_phrase").trim()
+            val executiveUpgrade = item.optString("executive_upgrade").trim()
+            val domainContext = item.optString("domain_context").trim()
+            if (
+                weakPhrase.isNotBlank() &&
+                executiveUpgrade.isNotBlank() &&
+                !weakPhrase.equals(executiveUpgrade, ignoreCase = true)
+            ) {
+                parsed.add(
+                    ExecutiveVocabUpgrade(
+                        weakPhrase = weakPhrase,
+                        executiveUpgrade = executiveUpgrade,
+                        domainContext = domainContext.ifBlank { "Leadership" },
                     ),
                 )
             }

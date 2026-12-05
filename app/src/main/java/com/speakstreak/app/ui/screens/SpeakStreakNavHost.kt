@@ -25,6 +25,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -34,6 +37,7 @@ import com.speakstreak.app.audio.SoundEffect
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.model.LessonType
+import com.speakstreak.app.model.SpeakingScreenMode
 import com.speakstreak.app.ui.viewmodel.SpeakStreakViewModel
 
 /** Unique Navigation route for HomePathScreen. */
@@ -64,6 +68,19 @@ fun SpeakStreakNavHost(
     val navController = rememberNavController()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val duration = AppConfig.NAV_TRANSITION_DURATION_MS
+
+    var didAutoRoute by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!didAutoRoute) {
+            didAutoRoute = true
+            if (uiState.defaultLandingMode == SpeakingScreenMode.ACTION_OPS) {
+                viewModel.openActionOpsMode()
+                navController.navigate(ROUTE_DRILL_RECORDER) {
+                    launchSingleTop = true
+                }
+            }
+        }
+    }
 
     NavHost(
         navController = navController,
@@ -124,6 +141,7 @@ fun SpeakStreakNavHost(
                     viewModel.openActionOpsMode()
                     navController.navigate(ROUTE_DRILL_RECORDER)
                 },
+                onSaveProfileSettings = viewModel::saveProfileSettings,
             )
         }
 

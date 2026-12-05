@@ -22,9 +22,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.speakstreak.app.data.ThemePreference
 import com.speakstreak.app.firebase.configureAppCheck
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.ui.screens.SpeakStreakNavHost
@@ -60,8 +62,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: SpeakStreakViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val effectiveDarkTheme = when (uiState.themePreference) {
+                ThemePreference.SYSTEM -> isSystemInDarkTheme()
+                ThemePreference.DARK -> true
+                ThemePreference.LIGHT -> false
+            }
 
-            SpeakStreakTheme(isDarkTheme = uiState.isDarkTheme) {
+            SpeakStreakTheme(isDarkTheme = effectiveDarkTheme) {
                 SpeakStreakNavHost(viewModel = viewModel)
             }
         }

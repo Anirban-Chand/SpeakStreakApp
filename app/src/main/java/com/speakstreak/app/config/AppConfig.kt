@@ -399,6 +399,24 @@ object AppConfig {
     /** SharedPreferences key storing the user's Sound Effects On/Off boolean (default true = Sound ON). */
     const val PREF_KEY_IS_SOUND_ENABLED: String = "is_sound_enabled"
 
+    /** SharedPreferences key storing the operator display name / speaker_id sent to Action Ops. */
+    const val PREF_KEY_SPEAKER_ID: String = "speaker_id"
+
+    /** SharedPreferences key storing the default Action Ops role track (`LOGISTICS`, `SALES`, `SRE_OPS`). */
+    const val PREF_KEY_DEFAULT_OPS_TRACK: String = "default_ops_track"
+
+    /** SharedPreferences key storing the default landing mode (`PRACTICE` or `ACTION_OPS`). */
+    const val PREF_KEY_DEFAULT_LANDING_MODE: String = "default_landing_mode"
+
+    /** SharedPreferences key storing ThemePreference (`SYSTEM`, `DARK`, `LIGHT`). */
+    const val PREF_KEY_THEME_PREFERENCE: String = "theme_preference"
+
+    /** SharedPreferences key storing the JSON array of the last 10 coaching session metrics. */
+    const val PREF_KEY_SESSION_HISTORY: String = "session_history_json"
+
+    /** Maximum number of recent reps kept in local trend history. */
+    const val MAX_SESSION_HISTORY_REPS: Int = 10
+
     /**
      * Domain-specific vocabulary hints passed via RecognizerIntent.EXTRA_BIASING_STRINGS on API 33+
      * to boost Indian workplace terminology recognition accuracy per CareerTrack.
@@ -561,6 +579,7 @@ object AppConfig {
         11. Return up to 3 concrete items in grammar_corrections ([{ "original", "corrected", "reason" }]), where original quotes the exact spoken phrase from the transcript, corrected provides the crisp executive replacement, and reason explains why in plain English (maximum 12 words).
         12. If the user's spoken grammar is already clean, return an empty array [] for grammar_corrections and a short positive grammar_summary (e.g., "Clean, natural executive grammar with zero structural slips.").
         13. NEVER flag natural spoken contractions ("won't", "we've", "you're", "it's", "don't", "we'll") or speech-to-text punctuation/capitalization artifacts as grammar errors.
-        14. Return strictly valid JSON matching the configured responseSchema.
+        14. Return up to 3 concrete executive_vocab_upgrades ([{ "weak_phrase", "executive_upgrade", "domain_context" }]) upgrading casual/vague phrases in the user's transcript (e.g., "stuck in traffic" -> "experiencing transit congestion impacting SLA") tailored to the active career track (LOGISTICS, SALES, SRE_OPS, or workplace leadership). Return [] if phrasing is already executive-grade.
+        15. Return strictly valid JSON matching the configured responseSchema.
     """.trimIndent()
 }

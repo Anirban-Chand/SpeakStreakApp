@@ -1,8 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/ic_speakstreak_logo_1795762893641"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Minimalist voice waveform bars (left half of 66dp safe zone) -->
+    <path
+        android:pathData="M29,48 L29,60"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.4" />
+    <path
+        android:pathData="M37,40 L37,68"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.4" />
+    <path
+        android:pathData="M45,34 L45,74"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.4" />
+
+    <!-- Bridge pulse transitioning voice into governed action -->
+    <path
+        android:pathData="M45,54 L56,54"
+        android:strokeColor="#FF34D399"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.0" />
+
+    <!-- Governed action lightning bolt (right half of 66dp safe zone) -->
+    <path
+        android:fillColor="#FF10B981"
+        android:pathData="M69,30 L52,55 L63,55 L58,78 L79,50 L67,50 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8" />
+</vector>

@@ -25,6 +25,20 @@ import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.model.CareerTrack
 import com.speakstreak.app.model.Lesson
+import com.speakstreak.app.model.OpsTrack
+import com.speakstreak.app.model.SessionMetricPoint
+import com.speakstreak.app.model.SpeakingScreenMode
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Reactive theme preference persisted in ProgressStore.
+ */
+enum class ThemePreference(val label: String) {
+    SYSTEM("System"),
+    DARK("Dark"),
+    LIGHT("Light"),
+}
 
 /**
  * Snapshot returned after recording a completed lesson in ProgressStore.
@@ -121,9 +135,127 @@ class ProgressStore(context: Context) {
             fn = "ProgressStore.setDarkTheme",
             params = mapOf("isDark" to isDark),
         )
+        val pref = if (isDark) ThemePreference.DARK else ThemePreference.LIGHT
         prefs.edit()
             .putBoolean(AppConfig.PREF_KEY_IS_DARK_THEME, isDark)
+            .putString(AppConfig.PREF_KEY_THEME_PREFERENCE, pref.name)
             .apply()
+    }
+
+    /**
+     * Reads the persisted ThemePreference (migrating cleanly from legacy PREF_KEY_IS_DARK_THEME).
+     */
+    fun getThemePreference(): ThemePreference {
+        val raw = prefs.getString(AppConfig.PREF_KEY_THEME_PREFERENCE, null)
+        if (raw != null) {
+            return ThemePreference.entries.firstOrNull { it.name == raw } ?: ThemePreference.DARK
+        }
+        return if (isDarkTheme()) ThemePreference.DARK else ThemePreference.LIGHT
+    }
+
+    /**
+     * Persists ThemePreference (`SYSTEM`, `DARK`, `LIGHT`) alongside legacy boolean compatibility.
+     */
+    fun setThemePreference(preference: ThemePreference) {
+        val editor = prefs.edit().putString(AppConfig.PREF_KEY_THEME_PREFERENCE, preference.name)
+        if (preference != ThemePreference.SYSTEM) {
+            editor.putBoolean(AppConfig.PREF_KEY_IS_DARK_THEME, preference == ThemePreference.DARK)
+        }
+        editor.apply()
+    }
+
+    /**
+     * Reads the persisted operator display name (`speaker_id`), defaulting to `android_demo`.
+     */
+    fun getSpeakerId(): String =
+        prefs.getString(AppConfig.PREF_KEY_SPEAKER_ID, "android_demo")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: "android_demo"
+
+    /**
+     * Persists the operator display name (`speaker_id`) sent to Action Ops `/ops/propose`.
+     */
+    fun setSpeakerId(speakerId: String) {
+        val cleaned = speakerId.trim().ifEmpty { "android_demo" }
+        prefs.edit().putString(AppConfig.PREF_KEY_SPEAKER_ID, cleaned).apply()
+    }
+
+    /**
+     * Reads the persisted default Action Ops role track (`LOGISTICS`, `SALES`, `SRE_OPS`).
+     */
+    fun getDefaultOpsTrack(): OpsTrack {
+        val raw = prefs.getString(AppConfig.PREF_KEY_DEFAULT_OPS_TRACK, OpsTrack.LOGISTICS.name)
+        return OpsTrack.entries.firstOrNull { it.name == raw } ?: OpsTrack.LOGISTICS
+    }
+
+    /**
+     * Persists the default Action Ops role track.
+     */
+    fun setDefaultOpsTrack(track: OpsTrack) {
+        prefs.edit().putString(AppConfig.PREF_KEY_DEFAULT_OPS_TRACK, track.name).apply()
+    }
+
+    /**
+     * Reads the persisted default landing mode (`PRACTICE` vs `ACTION_OPS`).
+     */
+    fun getDefaultLandingMode(): SpeakingScreenMode {
+        val raw = prefs.getString(AppConfig.PREF_KEY_DEFAULT_LANDING_MODE, SpeakingScreenMode.PRACTICE.name)
+        return SpeakingScreenMode.entries.firstOrNull { it.name == raw } ?: SpeakingScreenMode.PRACTICE
+    }
+
+    /**
+     * Persists the default landing mode (`PRACTICE` vs `ACTION_OPS`).
+     */
+    fun setDefaultLandingMode(mode: SpeakingScreenMode) {
+        prefs.edit().putString(AppConfig.PREF_KEY_DEFAULT_LANDING_MODE, mode.name).apply()
+    }
+
+    /**
+     * Reads up to the last 10 persisted coaching session metric snapshots in chronological order.
+     */
+    fun getSessionHistory(): List<SessionMetricPoint> {
+        val raw = prefs.getString(AppConfig.PREF_KEY_SESSION_HISTORY, null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            val points = ArrayList<SessionMetricPoint>(array.length())
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                points.add(
+                    SessionMetricPoint(
+                        timestampMs = obj.optLong("timestampMs", 0L),
+                        track = obj.optString("track", ""),
+                        wpm = obj.optInt("wpm", 0),
+                        fillerCount = obj.optInt("fillerCount", 0),
+                        longestPauseSeconds = obj.optDouble("longestPauseSeconds", 0.0),
+                        clarityScore = obj.optInt("clarityScore", 0),
+                    ),
+                )
+            }
+            points.takeLast(AppConfig.MAX_SESSION_HISTORY_REPS)
+        }.getOrDefault(emptyList())
+    }
+
+    /**
+     * Appends a completed coaching rep's telemetry/clarity point, retaining the last 10 reps.
+     */
+    fun recordSessionMetric(point: SessionMetricPoint): List<SessionMetricPoint> {
+        val updated = (getSessionHistory() + point).takeLast(AppConfig.MAX_SESSION_HISTORY_REPS)
+        val array = JSONArray()
+        updated.forEach { item ->
+            array.put(
+                JSONObject().apply {
+                    put("timestampMs", item.timestampMs)
+                    put("track", item.track)
+                    put("wpm", item.wpm)
+                    put("fillerCount", item.fillerCount)
+                    put("longestPauseSeconds", item.longestPauseSeconds)
+                    put("clarityScore", item.clarityScore)
+                },
+            )
+        }
+        prefs.edit().putString(AppConfig.PREF_KEY_SESSION_HISTORY, array.toString()).apply()
+        return updated
     }
 
     /**

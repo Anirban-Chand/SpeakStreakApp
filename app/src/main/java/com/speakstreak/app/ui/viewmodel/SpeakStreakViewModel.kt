@@ -41,6 +41,7 @@ import com.speakstreak.app.data.LessonCatalog
 import com.speakstreak.app.data.ProgressStore
 import com.speakstreak.app.data.PromptCatalog
 import com.speakstreak.app.data.StreakStore
+import com.speakstreak.app.data.ThemePreference
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.model.CareerTrack
 import com.speakstreak.app.model.CoachCharacter
@@ -50,7 +51,9 @@ import com.speakstreak.app.model.LessonType
 import com.speakstreak.app.model.OpsExecutionResult
 import com.speakstreak.app.model.OpsProposalResult
 import com.speakstreak.app.model.OpsTrack
+import com.speakstreak.app.model.OpsUiState
 import com.speakstreak.app.model.PaceStatus
+import com.speakstreak.app.model.SessionMetricPoint
 import com.speakstreak.app.model.SpeakingScreenMode
 import com.speakstreak.app.model.SpeechTelemetry
 import com.speakstreak.app.speech.PersonaAudioPlayer
@@ -92,10 +95,15 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         track = initialTrack,
         completedIds = initialCompletedIds,
     )
+    private val initialSpeakerId: String = progressStore.getSpeakerId()
+    private val initialDefaultOpsTrack: OpsTrack = progressStore.getDefaultOpsTrack()
+    private val initialDefaultLandingMode: SpeakingScreenMode = progressStore.getDefaultLandingMode()
+    private val initialThemePreference: ThemePreference = progressStore.getThemePreference()
+    private val initialSessionHistory: List<SessionMetricPoint> = progressStore.getSessionHistory()
 
     private val _uiState = MutableStateFlow(
         SpeakStreakUiState(
-            isDarkTheme = progressStore.isDarkTheme(),
+            isDarkTheme = initialThemePreference != ThemePreference.LIGHT,
             isSoundEnabled = soundEffectsManager.isSoundEnabled(),
             selectedTrack = initialTrack,
             activeLesson = initialActiveLesson,
@@ -104,6 +112,13 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             lastCompletedDate = streakStore.getLastCompletedDate(),
             totalXp = progressStore.getTotalXp(),
             completedLessonIds = initialCompletedIds,
+            speakingMode = initialDefaultLandingMode,
+            opsState = OpsUiState(selectedOpsTrack = initialDefaultOpsTrack),
+            speakerId = initialSpeakerId,
+            defaultOpsTrack = initialDefaultOpsTrack,
+            defaultLandingMode = initialDefaultLandingMode,
+            themePreference = initialThemePreference,
+            sessionHistory = initialSessionHistory,
         ),
     )
 
@@ -262,13 +277,57 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
      */
     fun toggleTheme() {
         val nextDark = !_uiState.value.isDarkTheme
+        val nextPref = if (nextDark) ThemePreference.DARK else ThemePreference.LIGHT
         SpeakStreakLogger.logFunctionCall(
             fn = "SpeakStreakViewModel.toggleTheme",
             params = mapOf("isDarkTheme" to nextDark),
         )
-        progressStore.setDarkTheme(nextDark)
+        progressStore.setThemePreference(nextPref)
         _uiState.update { current ->
-            current.copy(isDarkTheme = nextDark)
+            current.copy(
+                isDarkTheme = nextDark,
+                themePreference = nextPref,
+            )
+        }
+    }
+
+    /**
+     * Persists updated operator profile & app preferences from the Profile/Settings ModalBottomSheet.
+     */
+    fun saveProfileSettings(
+        speakerId: String,
+        defaultOpsTrack: OpsTrack,
+        defaultLandingMode: SpeakingScreenMode,
+        themePreference: ThemePreference,
+    ) {
+        val cleanedSpeakerId = speakerId.trim().ifEmpty { "android_demo" }
+        SpeakStreakLogger.logFunctionCall(
+            fn = "SpeakStreakViewModel.saveProfileSettings",
+            params = mapOf(
+                "speakerId" to cleanedSpeakerId,
+                "defaultOpsTrack" to defaultOpsTrack.name,
+                "defaultLandingMode" to defaultLandingMode.name,
+                "themePreference" to themePreference.name,
+            ),
+        )
+        progressStore.setSpeakerId(cleanedSpeakerId)
+        progressStore.setDefaultOpsTrack(defaultOpsTrack)
+        progressStore.setDefaultLandingMode(defaultLandingMode)
+        progressStore.setThemePreference(themePreference)
+
+        _uiState.update { current ->
+            current.copy(
+                speakerId = cleanedSpeakerId,
+                defaultOpsTrack = defaultOpsTrack,
+                defaultLandingMode = defaultLandingMode,
+                themePreference = themePreference,
+                isDarkTheme = when (themePreference) {
+                    ThemePreference.DARK -> true
+                    ThemePreference.LIGHT -> false
+                    ThemePreference.SYSTEM -> current.isDarkTheme
+                },
+                opsState = current.opsState.copy(selectedOpsTrack = defaultOpsTrack),
+            )
         }
     }
 
@@ -1084,7 +1143,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 val result = opsAgentClient.proposeAction(
                     transcript = finalTranscript,
                     track = opsTrack.apiValue,
-                    speakerId = "android_demo",
+                    speakerId = snapshot.speakerId.trim().ifEmpty { "android_demo" },
                     telemetry = telemetryMap,
                 )
                 soundEffectsManager.play(SoundEffect.ANSWER_CORRECT)
@@ -1343,6 +1402,16 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 )
                 val progressUpdate = progressStore.recordLessonCompleted(lesson)
                 val streakUpdate = streakStore.recordCompletion()
+                val updatedHistory = progressStore.recordSessionMetric(
+                    SessionMetricPoint(
+                        timestampMs = System.currentTimeMillis(),
+                        track = drillPrompt.track.name,
+                        wpm = telemetry.wordsPerMinute,
+                        fillerCount = telemetry.fillerCount,
+                        longestPauseSeconds = telemetry.longestPauseSeconds,
+                        clarityScore = coachingResult.clarityScore,
+                    ),
+                )
                 soundEffectsManager.play(SoundEffect.LESSON_COMPLETE)
                 _uiState.update { current ->
                     current.copy(
@@ -1350,6 +1419,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                         totalXp = progressUpdate.totalXp,
                         streakDays = streakUpdate.streakDays,
                         lastCompletedDate = streakUpdate.lastCompletedDate,
+                        sessionHistory = updatedHistory,
                         coachingState = CoachingUiState.Success(
                             lesson = lesson,
                             drillPrompt = drillPrompt,

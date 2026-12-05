@@ -42,6 +42,31 @@ data class GrammarCorrection(
 )
 
 /**
+ * Domain-specific executive vocabulary upgrade pairing a casual spoken phrase with an executive replacement.
+ *
+ * @property weakPhrase Casual or vague phrase spoken by the user.
+ * @property executiveUpgrade Crisp executive phrasing tailored to the active domain.
+ * @property domainContext Short domain or leadership context label (e.g., "LOGISTICS", "SALES", "SRE_OPS", "Leadership").
+ */
+data class ExecutiveVocabUpgrade(
+    val weakPhrase: String,
+    val executiveUpgrade: String,
+    val domainContext: String,
+)
+
+/**
+ * Compact persisted delivery snapshot used by the Compose Canvas trend chart.
+ */
+data class SessionMetricPoint(
+    val timestampMs: Long,
+    val track: String,
+    val wpm: Int,
+    val fillerCount: Int,
+    val longestPauseSeconds: Double,
+    val clarityScore: Int,
+)
+
+/**
  * Complete structured coaching response produced by GeminiCoachClient and CoachingResultParser.
  *
  * @property clarityScore Overall communication clarity rating in 0..100.
@@ -64,4 +89,5 @@ data class CoachingResult(
     val frameworkSteps: List<FrameworkStepFeedback>,
     val grammarSummary: String = "",
     val grammarCorrections: List<GrammarCorrection> = emptyList(),
+    val executiveVocabUpgrades: List<ExecutiveVocabUpgrade> = emptyList(),
 )

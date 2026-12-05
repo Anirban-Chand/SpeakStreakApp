@@ -102,6 +102,22 @@ object CoachingSchemaFactory {
                     ),
                     description = "Up to 3 concrete workplace grammar corrections, or empty array [] if spoken grammar is already clean.",
                 ),
+                "executive_vocab_upgrades" to Schema.array(
+                    items = Schema.obj(
+                        properties = mapOf(
+                            "weak_phrase" to Schema.string(
+                                description = "Casual, weak, or vague phrase spoken by the user.",
+                            ),
+                            "executive_upgrade" to Schema.string(
+                                description = "High-impact executive domain phrasing replacing weak_phrase.",
+                            ),
+                            "domain_context" to Schema.string(
+                                description = "Short domain track or leadership tag (e.g., LOGISTICS, SALES, SRE_OPS, Leadership).",
+                            ),
+                        ),
+                    ),
+                    description = "Up to 3 domain-tailored executive vocabulary upgrades, or empty array [] if wording is already executive-grade.",
+                ),
             ),
         )
     }
@@ -148,7 +164,7 @@ object CoachingSchemaFactory {
             "contextCaching" to "NONE",
             "responseMimeType" to "application/json",
             "timeoutMs" to AppConfig.COACHING_TIMEOUT_MS,
-            "responseSchema" to "clarity_score,framework_used,one_line_verdict,top_fix,rewritten_answer,framework_breakdown[{step,text}],grammar_summary,grammar_corrections[{original,corrected,reason}]",
+            "responseSchema" to "clarity_score,framework_used,one_line_verdict,top_fix,rewritten_answer,framework_breakdown[{step,text}],grammar_summary,grammar_corrections[{original,corrected,reason}],executive_vocab_upgrades[{weak_phrase,executive_upgrade,domain_context}]",
         )
     }
 }

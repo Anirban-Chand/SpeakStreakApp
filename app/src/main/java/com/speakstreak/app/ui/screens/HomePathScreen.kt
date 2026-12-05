@@ -78,18 +78,22 @@ import com.example.R
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.data.LessonCatalog
 import com.speakstreak.app.data.ProgressStore
+import com.speakstreak.app.data.ThemePreference
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.model.CareerTrack
 import com.speakstreak.app.model.CharacterMood
 import com.speakstreak.app.model.CoachCharacter
 import com.speakstreak.app.model.DomainUnitMeta
 import com.speakstreak.app.model.Lesson
+import com.speakstreak.app.model.OpsTrack
+import com.speakstreak.app.model.SpeakingScreenMode
 import com.speakstreak.app.ui.components.CharacterArmPose
 import com.speakstreak.app.ui.components.CharacterAvatar
 import com.speakstreak.app.ui.components.DomainTopBar
 import com.speakstreak.app.ui.components.Duo3DCard
 import com.speakstreak.app.ui.components.DuoLessonNode
 import com.speakstreak.app.ui.components.LessonPathConnector
+import com.speakstreak.app.ui.components.MetricsTrendCard
 import com.speakstreak.app.ui.state.SpeakStreakUiState
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 import kotlinx.coroutines.delay
@@ -115,6 +119,7 @@ fun HomePathScreen(
     onSelectLesson: (Lesson) -> Unit,
     onSpeakPepTalk: (String, CoachCharacter) -> Unit,
     onOpenActionOps: () -> Unit = {},
+    onSaveProfileSettings: (String, OpsTrack, SpeakingScreenMode, ThemePreference) -> Unit = { _, _, _, _ -> },
 ) {
     LaunchedEffect(uiState.selectedTrack) {
         SpeakStreakLogger.logFunctionCall(
@@ -138,6 +143,11 @@ fun HomePathScreen(
                 onSelectTrack = onSelectTrack,
                 onToggleSound = onToggleSound,
                 onToggleTheme = onToggleTheme,
+                speakerId = uiState.speakerId,
+                defaultOpsTrack = uiState.defaultOpsTrack,
+                defaultLandingMode = uiState.defaultLandingMode,
+                themePreference = uiState.themePreference,
+                onSaveProfileSettings = onSaveProfileSettings,
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -208,6 +218,11 @@ fun HomePathScreen(
                             onSelectLesson = onSelectLesson,
                             onSpeakPepTalk = onSpeakPepTalk,
                         )
+                    }
+
+                    item(key = "progress_trend_${activeTrack.name}") {
+                        Spacer(modifier = Modifier.height(22.dp))
+                        MetricsTrendCard(history = uiState.sessionHistory)
                     }
 
                     item(key = "footer_${activeTrack.name}") {

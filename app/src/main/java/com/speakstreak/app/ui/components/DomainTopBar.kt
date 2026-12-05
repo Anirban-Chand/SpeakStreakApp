@@ -26,6 +26,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -36,11 +37,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
@@ -49,17 +53,25 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -76,8 +88,11 @@ import com.example.R
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.data.LessonCatalog
 import com.speakstreak.app.data.ProgressStore
+import com.speakstreak.app.data.ThemePreference
 import com.speakstreak.app.model.CareerTrack
 import com.speakstreak.app.model.DomainUnitMeta
+import com.speakstreak.app.model.OpsTrack
+import com.speakstreak.app.model.SpeakingScreenMode
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 
 /**
@@ -108,10 +123,16 @@ fun DomainTopBar(
     onToggleSound: () -> Unit,
     onToggleTheme: () -> Unit,
     modifier: Modifier = Modifier,
+    speakerId: String = "android_demo",
+    defaultOpsTrack: OpsTrack = OpsTrack.LOGISTICS,
+    defaultLandingMode: SpeakingScreenMode = SpeakingScreenMode.PRACTICE,
+    themePreference: ThemePreference = ThemePreference.DARK,
+    onSaveProfileSettings: (String, OpsTrack, SpeakingScreenMode, ThemePreference) -> Unit = { _, _, _, _ -> },
 ) {
     val ext = SpeakStreakTheme.extendedColors
     val activeMeta = LessonCatalog.getUnitMeta(selectedTrack)
     var isSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var isProfileSheetOpen by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -256,12 +277,12 @@ fun DomainTopBar(
                 IconButton(
                     onClick = onToggleTheme,
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(42.dp)
                         .testTag("theme_toggle_button"),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
                             .background(ext.cardFace)
                             .border(width = 2.dp, color = ext.cardLip, shape = CircleShape),
@@ -275,6 +296,29 @@ fun DomainTopBar(
                                 stringResource(R.string.cd_toggle_theme_to_dark)
                             },
                             tint = if (isDarkTheme) ext.crownGold else ext.skyBlue,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = { isProfileSheetOpen = true },
+                    modifier = Modifier
+                        .size(42.dp)
+                        .testTag("profile_settings_button"),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(ext.cardFace)
+                            .border(width = 2.dp, color = ext.cardLip, shape = CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AccountCircle,
+                            contentDescription = "Profile & Settings",
+                            tint = ext.skyBlue,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -302,6 +346,186 @@ fun DomainTopBar(
                 },
             )
         }
+    }
+
+    if (isProfileSheetOpen) {
+        val profileSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { isProfileSheetOpen = false },
+            sheetState = profileSheetState,
+            containerColor = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+        ) {
+            ProfileSettingsSheetContent(
+                initialSpeakerId = speakerId,
+                initialOpsTrack = defaultOpsTrack,
+                initialLandingMode = defaultLandingMode,
+                initialThemePreference = themePreference,
+                onSave = { newSpeakerId, newTrack, newMode, newTheme ->
+                    onSaveProfileSettings(newSpeakerId, newTrack, newMode, newTheme)
+                    isProfileSheetOpen = false
+                },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ProfileSettingsSheetContent(
+    initialSpeakerId: String,
+    initialOpsTrack: OpsTrack,
+    initialLandingMode: SpeakingScreenMode,
+    initialThemePreference: ThemePreference,
+    onSave: (String, OpsTrack, SpeakingScreenMode, ThemePreference) -> Unit,
+) {
+    val ext = SpeakStreakTheme.extendedColors
+    var draftSpeakerId by remember(initialSpeakerId) { mutableStateOf(initialSpeakerId) }
+    var draftOpsTrack by remember(initialOpsTrack) { mutableStateOf(initialOpsTrack) }
+    var draftLandingMode by remember(initialLandingMode) { mutableStateOf(initialLandingMode) }
+    var draftTheme by remember(initialThemePreference) { mutableStateOf(initialThemePreference) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            text = "Profile & Settings",
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            text = "Operator identity and defaults persisted on-device",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        OutlinedTextField(
+            value = draftSpeakerId,
+            onValueChange = { draftSpeakerId = it },
+            label = { Text("Display Name (speaker_id)") },
+            supportingText = { Text("Sent to Action Ops & Firestore audit dashboard") },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = ext.skyBlue,
+                unfocusedBorderColor = ext.cardLip,
+                focusedContainerColor = ext.surfaceElevated,
+                unfocusedContainerColor = ext.surfaceElevated,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("profile_speaker_id_input"),
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Default Role Track",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OpsTrack.entries.forEach { track ->
+                    val selected = track == draftOpsTrack
+                    FilterChip(
+                        selected = selected,
+                        onClick = { draftOpsTrack = track },
+                        label = {
+                            Text(
+                                text = track.chipTitle,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = ext.skyBlue.copy(alpha = 0.2f),
+                            selectedLabelColor = ext.skyBlue,
+                            containerColor = ext.surfaceElevated,
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = ext.cardLip,
+                            selectedBorderColor = ext.skyBlue,
+                        ),
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Default Landing Mode",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            val modes = SpeakingScreenMode.entries
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                modes.forEachIndexed { idx, mode ->
+                    SegmentedButton(
+                        selected = draftLandingMode == mode,
+                        onClick = { draftLandingMode = mode },
+                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = modes.size),
+                    ) {
+                        Text(
+                            text = mode.label,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Theme",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            val themes = ThemePreference.entries
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                themes.forEachIndexed { idx, pref ->
+                    SegmentedButton(
+                        selected = draftTheme == pref,
+                        onClick = { draftTheme = pref },
+                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = themes.size),
+                    ) {
+                        Text(
+                            text = pref.label,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Duo3DButton(
+            onClick = {
+                onSave(
+                    draftSpeakerId.trim().ifEmpty { "android_demo" },
+                    draftOpsTrack,
+                    draftLandingMode,
+                    draftTheme,
+                )
+            },
+            style = DuoButtonStyle.GREEN,
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("profile_save_button"),
+        ) {
+            Text(text = "Save Preferences")
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 

@@ -22,12 +22,15 @@ package com.speakstreak.app.ui.state
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.data.LessonCatalog
 import com.speakstreak.app.data.PromptCatalog
+import com.speakstreak.app.data.ThemePreference
 import com.speakstreak.app.model.CareerTrack
 import com.speakstreak.app.model.CoachingResult
 import com.speakstreak.app.model.DrillPrompt
 import com.speakstreak.app.model.Lesson
 import com.speakstreak.app.model.LessonType
+import com.speakstreak.app.model.OpsTrack
 import com.speakstreak.app.model.OpsUiState
+import com.speakstreak.app.model.SessionMetricPoint
 import com.speakstreak.app.model.SpeakingScreenMode
 import com.speakstreak.app.model.SpeechTelemetry
 import com.speakstreak.app.speech.SpeechCaptureState
@@ -96,6 +99,11 @@ data class SpeakStreakUiState(
     val coachingState: CoachingUiState = CoachingUiState.Idle,
     val speakingMode: SpeakingScreenMode = SpeakingScreenMode.PRACTICE,
     val opsState: OpsUiState = OpsUiState(),
+    val speakerId: String = "android_demo",
+    val defaultOpsTrack: OpsTrack = OpsTrack.LOGISTICS,
+    val defaultLandingMode: SpeakingScreenMode = SpeakingScreenMode.PRACTICE,
+    val themePreference: ThemePreference = ThemePreference.DARK,
+    val sessionHistory: List<SessionMetricPoint> = emptyList(),
 ) {
     /** Full transcript displayed in the editor, joining committed text with active partial speech. */
     val displayTranscript: String

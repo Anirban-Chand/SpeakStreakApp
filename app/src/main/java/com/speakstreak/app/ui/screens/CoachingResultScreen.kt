@@ -48,6 +48,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -83,6 +84,7 @@ import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.logging.SpeakStreakLogger
 import com.speakstreak.app.model.CoachCharacter
 import com.speakstreak.app.model.CoachingResult
+import com.speakstreak.app.model.ExecutiveVocabUpgrade
 import com.speakstreak.app.model.FillerOccurrence
 import com.speakstreak.app.model.FrameworkStepFeedback
 import com.speakstreak.app.model.GrammarCorrection
@@ -397,6 +399,11 @@ private fun CoachingSuccessContent(
         grammarSummary = state.result.grammarSummary,
         grammarCorrections = state.result.grammarCorrections,
     )
+
+    // 6b. Domain Executive Vocabulary Upgrades ("Say This Instead")
+    if (state.result.executiveVocabUpgrades.isNotEmpty()) {
+        VocabularyUpgradesCard(upgrades = state.result.executiveVocabUpgrades)
+    }
 
     // 7. Before (Filler Highlights) vs. After (Grounded Rewrite)
     BeforeVsAfterCard(
@@ -896,6 +903,119 @@ private fun GrammarCheckCard(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Scannable "Say This Instead" executive domain vocabulary upgrade chips.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VocabularyUpgradesCard(upgrades: List<ExecutiveVocabUpgrade>) {
+    val ext = SpeakStreakTheme.extendedColors
+
+    Duo3DCard(
+        containerColor = ext.cardFace,
+        borderColor = ext.masteryPurple.copy(alpha = 0.65f),
+        modifier = Modifier.testTag("vocab_upgrades_card"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.AutoAwesome,
+                    contentDescription = null,
+                    tint = ext.masteryPurple,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = "Say This Instead",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(ext.masteryPurple.copy(alpha = 0.16f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = "${upgrades.size} Upgrades",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = ext.masteryPurple,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            upgrades.forEach { upgrade ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(ext.surfaceElevated)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(ext.coralRed.copy(alpha = 0.14f))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = "\"${upgrade.weakPhrase}\"",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    textDecoration = TextDecoration.LineThrough,
+                                ),
+                                color = ext.coralRed,
+                            )
+                        }
+
+                        Text(
+                            text = "→",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(ext.featherGreen.copy(alpha = 0.16f))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = "\"${upgrade.executiveUpgrade}\"",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = ext.featherGreen,
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = upgrade.domainContext,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = ext.skyBlue,
+                    )
                 }
             }
         }
