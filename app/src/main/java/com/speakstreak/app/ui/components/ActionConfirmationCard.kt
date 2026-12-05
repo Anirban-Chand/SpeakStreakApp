@@ -6,8 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,15 +17,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,13 +43,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.speakstreak.app.model.OpsProposalResult
+import com.speakstreak.app.ui.theme.SpatialButtonVariant
+import com.speakstreak.app.ui.theme.SpatialGlassCard
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
+import com.speakstreak.app.ui.theme.Tactile3DButton
 
 /**
- * Elevated human-in-the-loop governance card rendered when `/ops/propose` returns
- * `AWAITING_CONFIRMATION`. Lets the operator review/edit arguments and Approve or Reject.
+ * High-trust Action Ops human-in-the-loop governance card rendered when `/ops/propose` returns
+ * `AWAITING_CONFIRMATION`. Tight 12.dp command-room geometry, monospace IDs/numbers, and crisp
+ * Light & Dark Two Rooms semantic token contrast.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ActionConfirmationCard(
     proposal: OpsProposalResult.AwaitingConfirmation,
@@ -62,10 +61,13 @@ fun ActionConfirmationCard(
     onApprove: (Map<String, String>) -> Unit,
     onReject: () -> Unit,
     modifier: Modifier = Modifier,
+    spokenTranscript: String = "",
 ) {
-    val ext = SpeakStreakTheme.extendedColors
+    val spatial = SpeakStreakTheme.spatial
     val isHighRisk = proposal.riskTier.equals("HIGH", ignoreCase = true)
-    val riskColor = if (isHighRisk) ext.coralRed else ext.streakOrange
+    val riskColor = if (isHighRisk) spatial.riskHigh else spatial.riskMedium
+    val riskPillTextColor = if (spatial.isDark) Color(0xFF0A1214) else Color.White
+    val roomCorner = 12.dp
 
     val editableValues = remember(proposal.sessionId, proposal.approvalId) {
         mutableStateMapOf<String, String>().apply {
@@ -75,96 +77,131 @@ fun ActionConfirmationCard(
         }
     }
 
-    ElevatedCard(
+    SpatialGlassCard(
         modifier = modifier
             .fillMaxWidth()
-            .border(
-                width = 2.dp,
-                color = riskColor.copy(alpha = 0.65f),
-                shape = RoundedCornerShape(20.dp),
-            )
             .testTag("action_confirmation_card"),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = ext.cardFace),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
+        contentPadding = PaddingValues(0.dp),
+        accentBorderTint = riskColor,
     ) {
+        // 3.dp top risk accent bar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .background(riskColor),
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Header row: Risk tier pill, formatted tool name badge, ADK Gate label
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(
+            // Optional transcript quote box ("You said ...")
+            if (spokenTranscript.isNotBlank()) {
+                Column(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(riskColor.copy(alpha = 0.18f))
-                        .border(1.dp, riskColor, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(roomCorner))
+                        .background(spatial.elevatedSurface)
+                        .border(1.dp, spatial.borderBottom, RoundedCornerShape(roomCorner))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Text(
-                        text = "${proposal.riskTier.uppercase()} RISK",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                        color = riskColor,
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(ext.skyBlue.copy(alpha = 0.16f))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = proposal.toolName,
+                        text = "YOU SAID",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                         ),
-                        color = ext.skyBlue,
+                        color = spatial.textSecondary,
+                    )
+                    Text(
+                        text = "\"$spokenTranscript\"",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = spatial.textPrimary,
                     )
                 }
             }
 
+            // Card header: Shield + tool title + solid HIGH / MEDIUM risk pill
             Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Shield,
-                    contentDescription = null,
-                    tint = riskColor,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = "ADK Gate \u00b7 Awaiting Approval",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Shield,
+                            contentDescription = null,
+                            tint = riskColor,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = "ADK HUMAN GATE",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.ExtraBold,
+                            ),
+                            color = spatial.textSecondary,
+                        )
+                    }
+                    Text(
+                        text = proposal.toolName,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.ExtraBold,
+                        ),
+                        color = spatial.textPrimary,
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(riskColor)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .testTag("ops_risk_tier_pill"),
+                ) {
+                    Text(
+                        text = proposal.riskTier.uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.ExtraBold,
+                        ),
+                        color = riskPillTextColor,
+                    )
+                }
             }
 
             if (proposal.agentNote.isNotBlank()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(ext.surfaceElevated)
+                        .clip(RoundedCornerShape(roomCorner))
+                        .background(spatial.elevatedSurface)
+                        .border(1.dp, spatial.borderBottom, RoundedCornerShape(roomCorner))
                         .padding(12.dp),
                 ) {
                     Text(
                         text = proposal.agentNote,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = spatial.textSecondary,
                     )
                 }
             }
 
-            // Editable fields for every proposed_args key/value
+            // Editable parameter fields with readable label above & Monospace on IDs/numbers
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -172,38 +209,56 @@ fun ActionConfirmationCard(
                     val isNumericField = originalValue is Int ||
                         originalValue is Long ||
                         key == "delay_hours"
+                    val isIdOrNumeric = isNumericField ||
+                        key.contains("id", ignoreCase = true) ||
+                        key.contains("tier", ignoreCase = true) ||
+                        key.contains("hours", ignoreCase = true)
                     val isLongText = key.contains("msg", ignoreCase = true) ||
                         key.contains("draft", ignoreCase = true) ||
                         key.contains("update", ignoreCase = true) ||
                         key.contains("impact", ignoreCase = true)
 
-                    OutlinedTextField(
-                        value = editableValues[key] ?: "",
-                        onValueChange = { updated -> editableValues[key] = updated },
-                        enabled = !isExecuting,
-                        label = {
-                            Text(
-                                text = formatOpsFieldLabel(key),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        },
-                        singleLine = !isLongText,
-                        minLines = if (isLongText) 2 else 1,
-                        maxLines = if (isLongText) 4 else 1,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = if (isNumericField) KeyboardType.Number else KeyboardType.Text,
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = ext.skyBlue,
-                            unfocusedBorderColor = ext.cardLip,
-                            focusedContainerColor = ext.surfaceElevated,
-                            unfocusedContainerColor = ext.surfaceElevated,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("ops_field_$key"),
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = formatOpsFieldLabel(key),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = spatial.textSecondary,
+                        )
+
+                        OutlinedTextField(
+                            value = editableValues[key] ?: "",
+                            onValueChange = { updated -> editableValues[key] = updated },
+                            enabled = !isExecuting,
+                            singleLine = !isLongText,
+                            minLines = if (isLongText) 2 else 1,
+                            maxLines = if (isLongText) 4 else 1,
+                            textStyle = if (isIdOrNumeric) {
+                                MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            } else {
+                                MaterialTheme.typography.bodyMedium
+                            },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = if (isNumericField) KeyboardType.Number else KeyboardType.Text,
+                            ),
+                            shape = RoundedCornerShape(roomCorner),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = spatial.emerald,
+                                unfocusedBorderColor = spatial.borderTop,
+                                focusedContainerColor = spatial.elevatedSurface,
+                                unfocusedContainerColor = spatial.elevatedSurface,
+                                disabledContainerColor = spatial.elevatedSurface,
+                                focusedTextColor = spatial.textPrimary,
+                                unfocusedTextColor = spatial.textPrimary,
+                                disabledTextColor = spatial.textSecondary,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ops_field_$key"),
+                        )
+                    }
                 }
             }
 
@@ -211,11 +266,11 @@ fun ActionConfirmationCard(
                 Text(
                     text = errorMessage,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = ext.coralRed,
+                    color = spatial.riskHigh,
                 )
             }
 
-            // Action row: Approve & Execute + Reject
+            // Bottom row: quiet outlined Reject + Tactile3DButton Approve & Execute
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -224,49 +279,50 @@ fun ActionConfirmationCard(
                 OutlinedButton(
                     onClick = onReject,
                     enabled = !isExecuting,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(2.dp, ext.cardLip),
+                    shape = RoundedCornerShape(roomCorner),
+                    border = BorderStroke(1.dp, spatial.borderTop),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        contentColor = spatial.textPrimary,
                     ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
                     modifier = Modifier
-                        .weight(0.38f)
-                        .height(54.dp)
+                        .weight(0.36f)
+                        .height(52.dp)
                         .testTag("ops_reject_button"),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(17.dp),
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = "Reject",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     )
                 }
 
-                Duo3DButton(
+                Tactile3DButton(
                     onClick = { onApprove(editableValues.toMap()) },
                     enabled = !isExecuting,
-                    style = DuoButtonStyle.GREEN,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                    variant = SpatialButtonVariant.PRIMARY,
+                    cornerRadius = roomCorner,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 13.dp),
                     modifier = Modifier
-                        .weight(0.62f)
+                        .weight(0.64f)
                         .testTag("ops_approve_execute_button"),
                 ) {
                     if (isExecuting) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.5.dp,
-                            color = Color.White,
+                            color = spatial.onEmerald,
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(text = "EXECUTING...")
                     } else {
                         Icon(
-                            imageVector = Icons.Filled.CheckCircle,
+                            imageVector = Icons.Filled.Bolt,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -280,7 +336,7 @@ fun ActionConfirmationCard(
 }
 
 /**
- * Clean info card displayed when `/ops/propose` returns `NO_ACTION`.
+ * Clean 12.dp command-room info card displayed when `/ops/propose` returns `NO_ACTION`.
  */
 @Composable
 fun ActionNoActionCard(
@@ -288,14 +344,13 @@ fun ActionNoActionCard(
     onRespeak: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val ext = SpeakStreakTheme.extendedColors
+    val spatial = SpeakStreakTheme.spatial
 
-    Duo3DCard(
-        containerColor = ext.cardFace,
-        borderColor = ext.skyBlue,
+    SpatialGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("action_no_action_card"),
+        contentPadding = PaddingValues(18.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -304,13 +359,13 @@ fun ActionNoActionCard(
             Icon(
                 imageVector = Icons.Filled.Info,
                 contentDescription = null,
-                tint = ext.skyBlue,
+                tint = spatial.emerald,
                 modifier = Modifier.size(20.dp),
             )
             Text(
                 text = "No Action Triggered",
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = spatial.textPrimary,
             )
         }
 
@@ -319,14 +374,15 @@ fun ActionNoActionCard(
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = spatial.textSecondary,
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        Duo3DButton(
+        Tactile3DButton(
             onClick = onRespeak,
-            style = DuoButtonStyle.BLUE,
+            variant = SpatialButtonVariant.NEUTRAL,
+            cornerRadius = 12.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("ops_respeak_button"),

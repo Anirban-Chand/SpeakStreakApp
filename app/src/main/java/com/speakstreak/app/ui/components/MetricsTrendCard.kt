@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,6 +38,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.speakstreak.app.model.SessionMetricPoint
+import com.speakstreak.app.ui.theme.SpatialGlassCard
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 import java.util.Locale
 import kotlin.math.abs
@@ -68,13 +69,12 @@ fun MetricsTrendCard(
     history: List<SessionMetricPoint>,
     modifier: Modifier = Modifier,
 ) {
+    val spatial = SpeakStreakTheme.spatial
     val ext = SpeakStreakTheme.extendedColors
     var selectedMetric by rememberSaveable { mutableStateOf(TrendMetric.CLARITY) }
     val recentPoints = history.takeLast(10)
 
-    Duo3DCard(
-        containerColor = ext.cardFace,
-        borderColor = ext.cardLip,
+    SpatialGlassCard(
         contentPadding = PaddingValues(16.dp),
         modifier = modifier
             .fillMaxWidth()
@@ -141,7 +141,7 @@ fun MetricsTrendCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            return@Duo3DCard
+            return@SpatialGlassCard
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -185,12 +185,13 @@ fun MetricsTrendCard(
         val values = recentPoints.map { pointValue(it, selectedMetric) }
         val (axisMin, axisMax) = resolveAxisBounds(selectedMetric, values)
         val lineColor = when (selectedMetric) {
-            TrendMetric.WPM -> ext.skyBlue
+            TrendMetric.WPM -> spatial.emeraldHighlight
             TrendMetric.FILLERS -> ext.streakOrange
             TrendMetric.PAUSES -> ext.masteryPurple
-            TrendMetric.CLARITY -> ext.featherGreen
+            TrendMetric.CLARITY -> spatial.emerald
         }
-        val gridColor = ext.cardLip
+        val gridColor = spatial.borderTop
+        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
 
         Row(
             modifier = Modifier
@@ -252,7 +253,7 @@ fun MetricsTrendCard(
                     )
                 }
 
-                // 3 horizontal reference grid lines
+                // Soft dashed horizontal reference gridlines
                 listOf(0f, 0.5f, 1f).forEach { frac ->
                     val y = height * frac
                     drawLine(
@@ -260,6 +261,7 @@ fun MetricsTrendCard(
                         start = Offset(0f, y),
                         end = Offset(width, y),
                         strokeWidth = 1.dp.toPx(),
+                        pathEffect = dashEffect,
                     )
                 }
 
@@ -294,7 +296,11 @@ fun MetricsTrendCard(
                 drawPath(
                     path = fillPath,
                     brush = Brush.verticalGradient(
-                        colors = listOf(lineColor.copy(alpha = 0.28f), Color.Transparent),
+                        colors = listOf(
+                            spatial.emerald.copy(alpha = 0.30f),
+                            lineColor.copy(alpha = 0.12f),
+                            Color.Transparent,
+                        ),
                         startY = 0f,
                         endY = height,
                     ),
@@ -312,14 +318,20 @@ fun MetricsTrendCard(
 
                 coords.forEachIndexed { idx, pt ->
                     val isLatest = idx == coords.lastIndex
+                    // Subtle glowing node halo
                     drawCircle(
-                        color = ext.cardFace,
-                        radius = if (isLatest) 6.5.dp.toPx() else 4.5.dp.toPx(),
+                        color = lineColor.copy(alpha = if (isLatest) 0.36f else 0.20f),
+                        radius = if (isLatest) 11.dp.toPx() else 7.5.dp.toPx(),
+                        center = pt,
+                    )
+                    drawCircle(
+                        color = spatial.canvas,
+                        radius = if (isLatest) 6.dp.toPx() else 4.5.dp.toPx(),
                         center = pt,
                     )
                     drawCircle(
                         color = lineColor,
-                        radius = if (isLatest) 4.5.dp.toPx() else 3.dp.toPx(),
+                        radius = if (isLatest) 4.2.dp.toPx() else 3.dp.toPx(),
                         center = pt,
                     )
                 }

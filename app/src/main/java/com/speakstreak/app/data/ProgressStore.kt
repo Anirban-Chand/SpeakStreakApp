@@ -35,9 +35,8 @@ import org.json.JSONObject
  * Reactive theme preference persisted in ProgressStore.
  */
 enum class ThemePreference(val label: String) {
-    SYSTEM("System"),
-    DARK("Dark"),
     LIGHT("Light"),
+    DARK("Dark"),
 }
 
 /**
@@ -122,7 +121,7 @@ class ProgressStore(context: Context) {
      */
     fun isDarkTheme(): Boolean {
         SpeakStreakLogger.logFunctionCall(fn = "ProgressStore.isDarkTheme")
-        return prefs.getBoolean(AppConfig.PREF_KEY_IS_DARK_THEME, true)
+        return prefs.getBoolean(AppConfig.PREF_KEY_IS_DARK_THEME, false)
     }
 
     /**
@@ -143,25 +142,27 @@ class ProgressStore(context: Context) {
     }
 
     /**
-     * Reads the persisted ThemePreference (migrating cleanly from legacy PREF_KEY_IS_DARK_THEME).
+     * Reads the persisted ThemePreference, defaulting to LIGHT. Migrates legacy "TWO_ROOMS" and
+     * "SYSTEM" values gracefully to LIGHT.
      */
     fun getThemePreference(): ThemePreference {
         val raw = prefs.getString(AppConfig.PREF_KEY_THEME_PREFERENCE, null)
-        if (raw != null) {
-            return ThemePreference.entries.firstOrNull { it.name == raw } ?: ThemePreference.DARK
+            ?: return ThemePreference.LIGHT
+        return when (raw) {
+            "DARK" -> ThemePreference.DARK
+            "LIGHT", "TWO_ROOMS", "SYSTEM" -> ThemePreference.LIGHT
+            else -> ThemePreference.LIGHT
         }
-        return if (isDarkTheme()) ThemePreference.DARK else ThemePreference.LIGHT
     }
 
     /**
-     * Persists ThemePreference (`SYSTEM`, `DARK`, `LIGHT`) alongside legacy boolean compatibility.
+     * Persists ThemePreference (`LIGHT` or `DARK`).
      */
     fun setThemePreference(preference: ThemePreference) {
-        val editor = prefs.edit().putString(AppConfig.PREF_KEY_THEME_PREFERENCE, preference.name)
-        if (preference != ThemePreference.SYSTEM) {
-            editor.putBoolean(AppConfig.PREF_KEY_IS_DARK_THEME, preference == ThemePreference.DARK)
-        }
-        editor.apply()
+        prefs.edit()
+            .putString(AppConfig.PREF_KEY_THEME_PREFERENCE, preference.name)
+            .putBoolean(AppConfig.PREF_KEY_IS_DARK_THEME, preference == ThemePreference.DARK)
+            .apply()
     }
 
     /**

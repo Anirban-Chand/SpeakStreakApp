@@ -103,7 +103,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
 
     private val _uiState = MutableStateFlow(
         SpeakStreakUiState(
-            isDarkTheme = initialThemePreference != ThemePreference.LIGHT,
+            isDarkTheme = initialThemePreference == ThemePreference.DARK,
             isSoundEnabled = soundEffectsManager.isSoundEnabled(),
             selectedTrack = initialTrack,
             activeLesson = initialActiveLesson,
@@ -292,13 +292,14 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
-     * Persists updated operator profile & app preferences from the Profile/Settings ModalBottomSheet.
+     * Persists buffered operator profile & app preferences from ProfilePreferencesScreen.
      */
     fun saveProfileSettings(
         speakerId: String,
         defaultOpsTrack: OpsTrack,
         defaultLandingMode: SpeakingScreenMode,
         themePreference: ThemePreference,
+        isSoundEnabled: Boolean = _uiState.value.isSoundEnabled,
     ) {
         val cleanedSpeakerId = speakerId.trim().ifEmpty { "android_demo" }
         SpeakStreakLogger.logFunctionCall(
@@ -308,12 +309,17 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 "defaultOpsTrack" to defaultOpsTrack.name,
                 "defaultLandingMode" to defaultLandingMode.name,
                 "themePreference" to themePreference.name,
+                "isSoundEnabled" to isSoundEnabled,
             ),
         )
         progressStore.setSpeakerId(cleanedSpeakerId)
         progressStore.setDefaultOpsTrack(defaultOpsTrack)
         progressStore.setDefaultLandingMode(defaultLandingMode)
         progressStore.setThemePreference(themePreference)
+        if (!isSoundEnabled) {
+            characterVoicePlayer.stop()
+        }
+        soundEffectsManager.setSoundEnabled(isSoundEnabled)
 
         _uiState.update { current ->
             current.copy(
@@ -321,11 +327,8 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 defaultOpsTrack = defaultOpsTrack,
                 defaultLandingMode = defaultLandingMode,
                 themePreference = themePreference,
-                isDarkTheme = when (themePreference) {
-                    ThemePreference.DARK -> true
-                    ThemePreference.LIGHT -> false
-                    ThemePreference.SYSTEM -> current.isDarkTheme
-                },
+                isDarkTheme = themePreference == ThemePreference.DARK,
+                isSoundEnabled = isSoundEnabled,
                 opsState = current.opsState.copy(selectedOpsTrack = defaultOpsTrack),
             )
         }
@@ -958,14 +961,30 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         )
         if (_uiState.value.speakingMode == mode) return
         characterVoicePlayer.stop()
-        if (_uiState.value.isRecording) {
-            stopCaptureSession(targetState = SpeechCaptureState.PAUSED)
-        }
+        opsProposalJob?.cancel()
+        opsExecutionJob?.cancel()
+        stopCaptureSession(targetState = SpeechCaptureState.READY)
+        speechCaptureManager.resetSessionTelemetry()
         _uiState.update { current ->
             current.copy(
                 speakingMode = mode,
+                remainingSeconds = AppConfig.DRILL_DURATION_SECONDS,
+                elapsedSeconds = 0,
+                isRecording = false,
+                captureState = SpeechCaptureState.READY,
+                committedTranscript = "",
+                partialTranscript = "",
+                recoveredDisfluencies = emptyMap(),
+                isSampleSpeechEnabled = false,
+                measuredLongestPauseMs = null,
                 transcriptErrorMessage = null,
-                opsState = current.opsState.copy(opsErrorMessage = null),
+                opsState = current.opsState.copy(
+                    proposalResult = null,
+                    executionResult = null,
+                    isProposing = false,
+                    isExecuting = false,
+                    opsErrorMessage = null,
+                ),
             )
         }
         if (mode == SpeakingScreenMode.ACTION_OPS && _uiState.value.opsState.recentActions.isEmpty()) {

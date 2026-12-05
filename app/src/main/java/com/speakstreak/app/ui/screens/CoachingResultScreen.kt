@@ -55,17 +55,22 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Spellcheck
 import androidx.compose.material.icons.filled.TrackChanges
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -76,7 +81,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -91,14 +95,13 @@ import com.speakstreak.app.model.GrammarCorrection
 import com.speakstreak.app.model.Lesson
 import com.speakstreak.app.model.PaceStatus
 import com.speakstreak.app.model.SpeechTelemetry
-import com.speakstreak.app.ui.components.CharacterStageMode
-import com.speakstreak.app.ui.components.Duo3DButton
-import com.speakstreak.app.ui.components.Duo3DCard
-import com.speakstreak.app.ui.components.DuoButtonStyle
-import com.speakstreak.app.ui.components.InteractiveCharacterStage
-import com.speakstreak.app.ui.components.stageModeForClarityScore
+import com.speakstreak.app.ui.components.PersonaStageCard
 import com.speakstreak.app.ui.state.CoachingUiState
+import com.speakstreak.app.ui.theme.BentoMetricTile
+import com.speakstreak.app.ui.theme.SpatialButtonVariant
+import com.speakstreak.app.ui.theme.SpatialGlassCard
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
+import com.speakstreak.app.ui.theme.Tactile3DButton
 import java.util.Locale
 
 /**
@@ -155,7 +158,7 @@ fun CoachingResultScreen(
                 )
             }
         },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = SpeakStreakTheme.spatial.canvas,
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -219,10 +222,11 @@ private fun ResultTopBar(
     streakHighlighted: Boolean,
     onBack: () -> Unit,
 ) {
+    val spatial = SpeakStreakTheme.spatial
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .background(spatial.canvas)
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -240,7 +244,7 @@ private fun ResultTopBar(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                color = MaterialTheme.colorScheme.onBackground,
+                color = spatial.textPrimary,
             )
         }
 
@@ -252,23 +256,18 @@ private fun ResultTopBar(
 }
 
 /**
- * Interactive hand-on-chin ANALYZING character stage + progress spinner + local telemetry while
- * Gemini 4 evaluates the transcript.
- *
- * @param lesson Active Lesson supplying character & contextual role label.
- * @param telemetry Deterministically computed local SpeechTelemetry.
+ * Analyzing stage + progress card + local telemetry while Gemini evaluates the transcript.
  */
 @Composable
 private fun CoachingLoadingSection(
     lesson: Lesson,
     telemetry: SpeechTelemetry,
 ) {
-    val ext = SpeakStreakTheme.extendedColors
+    val spatial = SpeakStreakTheme.spatial
 
-    InteractiveCharacterStage(
+    PersonaStageCard(
         character = lesson.character,
         roleLabel = lesson.characterRoleLabel,
-        stageMode = CharacterStageMode.ANALYZING,
         dialogueText = stringResource(R.string.coaching_loading_subtitle),
         isSpeakingTts = false,
         headlineBadge = stringResource(R.string.coaching_loading_title),
@@ -276,9 +275,8 @@ private fun CoachingLoadingSection(
         modifier = Modifier.testTag("coaching_loading_card"),
     )
 
-    Duo3DCard(
-        containerColor = ext.cardFace,
-        borderColor = ext.skyBlue,
+    SpatialGlassCard(
+        accentBorderTint = spatial.emerald,
         contentPadding = PaddingValues(16.dp),
     ) {
         Row(
@@ -287,7 +285,7 @@ private fun CoachingLoadingSection(
             horizontalArrangement = Arrangement.Center,
         ) {
             CircularProgressIndicator(
-                color = ext.featherGreen,
+                color = spatial.emerald,
                 strokeWidth = 3.5.dp,
                 modifier = Modifier.size(26.dp),
             )
@@ -295,7 +293,7 @@ private fun CoachingLoadingSection(
             Text(
                 text = "Scoring executive structure & rewrite...",
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = spatial.textPrimary,
             )
         }
     }
@@ -304,12 +302,7 @@ private fun CoachingLoadingSection(
 }
 
 /**
- * Actionable Duolingo retry section surfaced on network/API snags while preserving local telemetry.
- *
- * @param lesson Active Lesson.
- * @param message Error message explanation.
- * @param telemetry Preserved local SpeechTelemetry.
- * @param onRetryCoaching Callback retrying GeminiCoachClient.coach(...).
+ * Actionable retry section surfaced on network/API snags while preserving local telemetry.
  */
 @Composable
 private fun CoachingErrorSection(
@@ -318,12 +311,9 @@ private fun CoachingErrorSection(
     telemetry: SpeechTelemetry,
     onRetryCoaching: () -> Unit,
 ) {
-    val ext = SpeakStreakTheme.extendedColors
-
-    InteractiveCharacterStage(
+    PersonaStageCard(
         character = lesson.character,
         roleLabel = lesson.characterRoleLabel,
-        stageMode = CharacterStageMode.RESULT_NUDGE,
         dialogueText = message,
         isSpeakingTts = false,
         headlineBadge = stringResource(R.string.coaching_error_title),
@@ -331,9 +321,10 @@ private fun CoachingErrorSection(
         modifier = Modifier.testTag("coaching_error_card"),
     )
 
-    Duo3DButton(
+    Tactile3DButton(
         onClick = onRetryCoaching,
-        style = DuoButtonStyle.RED,
+        variant = SpatialButtonVariant.DANGER,
+        cornerRadius = 18.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("retry_coaching_button"),
@@ -348,11 +339,12 @@ private fun CoachingErrorSection(
 }
 
 /**
- * Full gamified coaching result layout rendered on CoachingUiState.Success with InteractiveCharacterStage.
- *
- * @param state Populated CoachingUiState.Success.
- * @param isCharacterSpeaking True while en-IN TTS is playing.
- * @param onSpeakReaction Callback speaking or stopping the character's score reaction.
+ * Option 2 Practice Debrief layout:
+ * 1. Header row: Rep summary title + warm marigold +XP pill
+ * 2. Hero 3D Persona Stage + en-IN Voice Reaction
+ * 3. 2x2 Bento Metric Grid (WPM, Clarity highlighted in Primary, Fillers, Long pauses)
+ * 4. "Say this instead" card + Top Fix + Grammar Check + Before/After + PREP/STAR steps
+ * (MetricsTrendCard stays exclusively on ProfilePreferencesScreen)
  */
 @Composable
 private fun CoachingSuccessContent(
@@ -362,116 +354,117 @@ private fun CoachingSuccessContent(
 ) {
     val character = state.lesson.character
     val reaction = character.reactionForScore(state.result.clarityScore)
-    val stageMode = if (isCharacterSpeaking) {
-        CharacterStageMode.SPEAKING
-    } else {
-        stageModeForClarityScore(state.result.clarityScore)
-    }
 
-    // 1. XP + Optional Unit Crown Celebration Strip
-    CelebrationRewardBanner(
+    // 1. Rep Summary Header Row + Warm Marigold +XP Pill
+    DebriefSummaryHeaderRow(
+        lessonTitle = state.lesson.title,
+        frameworkName = state.result.frameworkName,
         xpEarned = state.xpEarned,
         unlockedCrown = state.unlockedCrownNow || state.lesson.awardsCrown,
     )
 
-    // 2. Interactive Upper-Body Character Stage Reaction + en-IN Voice Button
-    InteractiveCharacterStage(
+    // 2. Hero 3D Persona Command Stage + en-IN Voice Reaction
+    PersonaStageCard(
         character = character,
         roleLabel = state.lesson.characterRoleLabel,
-        stageMode = stageMode,
         dialogueText = reaction.spokenLine,
         isSpeakingTts = isCharacterSpeaking,
         headlineBadge = reaction.headline,
         onToggleSpeak = { onSpeakReaction(reaction.spokenLine, character) },
     )
 
-    // 3. Clarity Score Ring + Framework Pill + One-Line Verdict
+    // 3. Crisp 2x2 Bento Telemetry Grid (WPM, Clarity highlighted, Fillers, Long pauses)
+    TelemetryBadgesSection(
+        telemetry = state.telemetry,
+        clarityScore = state.result.clarityScore,
+        clarityTag = state.result.strengthTag,
+    )
+
+    // 4. Clarity Score Ring + Framework Pill + One-Line Verdict
     ClarityScoreHeroCard(result = state.result)
 
-    // 4. Top Fix Callout Card
+    // 5. Domain Executive Vocabulary Upgrades ("Say this instead")
+    if (state.result.executiveVocabUpgrades.isNotEmpty()) {
+        VocabularyUpgradesCard(upgrades = state.result.executiveVocabUpgrades)
+    }
+
+    // 6. Top Fix Callout Card
     TopFixCard(topFix = state.result.topFix)
 
-    // 5. Local Speech Telemetry Row + Per-Word Filler Chips
-    TelemetryBadgesSection(telemetry = state.telemetry)
-
-    // 6. Structured Workplace Grammar Check Card (Original -> Corrected + Reason)
+    // 7. Structured Workplace Grammar Check Card
     GrammarCheckCard(
         grammarSummary = state.result.grammarSummary,
         grammarCorrections = state.result.grammarCorrections,
     )
 
-    // 6b. Domain Executive Vocabulary Upgrades ("Say This Instead")
-    if (state.result.executiveVocabUpgrades.isNotEmpty()) {
-        VocabularyUpgradesCard(upgrades = state.result.executiveVocabUpgrades)
-    }
-
-    // 7. Before (Filler Highlights) vs. After (Grounded Rewrite)
+    // 8. Before (Filler Highlights) vs. After (Grounded Rewrite)
     BeforeVsAfterCard(
         originalTranscript = state.originalTranscript,
         fillerOccurrences = state.telemetry.fillerOccurrences,
         rewrittenTranscript = state.result.rewrittenTranscript,
     )
 
-    // 8. 4-Step PREP / STAR Breakdown
+    // 9. 4-Step PREP / STAR Breakdown
     FrameworkBreakdownSection(
         frameworkName = state.result.frameworkName,
         steps = state.result.frameworkSteps,
     )
 }
 
-/**
- * Crown Gold / Feather Green reward strip celebrating earned XP and Boss Roleplay Unit Crowns.
- *
- * @param xpEarned XP awarded for this completion.
- * @param unlockedCrown True when this lesson awards/holds the domain's Unit Crown.
- */
 @Composable
-private fun CelebrationRewardBanner(
+private fun DebriefSummaryHeaderRow(
+    lessonTitle: String,
+    frameworkName: String,
     xpEarned: Int,
     unlockedCrown: Boolean,
 ) {
-    val ext = SpeakStreakTheme.extendedColors
-    val border = if (unlockedCrown) ext.crownGold else ext.featherGreen
-    val bg = if (unlockedCrown) {
-        ext.crownGold.copy(alpha = 0.16f)
-    } else {
-        ext.featherGreen.copy(alpha = 0.14f)
-    }
+    val spatial = SpeakStreakTheme.spatial
 
-    Duo3DCard(
-        containerColor = bg,
-        borderColor = border,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    SpatialGlassCard(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (unlockedCrown) "Unit Mastery Complete" else "Rep Summary",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = spatial.textPrimary,
+                )
+                Text(
+                    text = "$lessonTitle \u00b7 $frameworkName",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = spatial.textSecondary,
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
             Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(spatial.xpPillBg)
+                    .border(1.dp, spatial.xpAccent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Icon(
                     imageVector = if (unlockedCrown) Icons.Filled.EmojiEvents else Icons.Filled.Bolt,
                     contentDescription = null,
-                    tint = if (unlockedCrown) ext.crownGold else ext.featherGreen,
-                    modifier = Modifier.size(24.dp),
+                    tint = spatial.xpAccent,
+                    modifier = Modifier.size(16.dp),
                 )
                 Text(
-                    text = if (unlockedCrown) {
-                        stringResource(R.string.crown_unlocked_banner)
-                    } else {
-                        stringResource(R.string.xp_celebration_format, xpEarned)
-                    },
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-
-            if (unlockedCrown) {
-                XpBadgePill(
-                    xpText = stringResource(R.string.banner_xp_earned_format, xpEarned),
+                    text = "+$xpEarned XP",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    color = spatial.xpPillText,
                 )
             }
         }
@@ -479,17 +472,15 @@ private fun CelebrationRewardBanner(
 }
 
 /**
- * Hero card displaying the smoothly animated Clarity Score ring (0..100), PREP/STAR pill, and verdict.
- *
- * @param result Parsed CoachingResult from Gemini 4.
+ * Hero card displaying smoothly animated Clarity Score ring (0..100), framework pill, and verdict.
  */
 @Composable
 private fun ClarityScoreHeroCard(result: CoachingResult) {
-    val ext = SpeakStreakTheme.extendedColors
+    val spatial = SpeakStreakTheme.spatial
     val scoreColor = when {
-        result.clarityScore >= AppConfig.CLARITY_TIER_CHEERING_MIN -> ext.featherGreen
-        result.clarityScore >= AppConfig.CLARITY_TIER_ENCOURAGING_MIN -> ext.crownGold
-        else -> ext.streakOrange
+        result.clarityScore >= AppConfig.CLARITY_TIER_CHEERING_MIN -> spatial.emerald
+        result.clarityScore >= AppConfig.CLARITY_TIER_ENCOURAGING_MIN -> spatial.xpAccent
+        else -> spatial.riskMedium
     }
 
     val animatedArcFraction by animateFloatAsState(
@@ -501,10 +492,9 @@ private fun ClarityScoreHeroCard(result: CoachingResult) {
         label = "clarity_ring_sweep",
     )
 
-    Duo3DCard(
-        containerColor = ext.cardFace,
-        borderColor = ext.cardLip,
+    SpatialGlassCard(
         modifier = Modifier.testTag("clarity_score_card"),
+        contentPadding = PaddingValues(16.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -512,12 +502,12 @@ private fun ClarityScoreHeroCard(result: CoachingResult) {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Box(
-                modifier = Modifier.size(96.dp),
+                modifier = Modifier.size(90.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = 9.dp.toPx()
-                    drawCircle(color = ext.cardLip, style = Stroke(width = stroke))
+                    val stroke = 8.dp.toPx()
+                    drawCircle(color = spatial.recessedTrack, style = Stroke(width = stroke))
                     drawArc(
                         color = scoreColor,
                         startAngle = -90f,
@@ -530,6 +520,7 @@ private fun ClarityScoreHeroCard(result: CoachingResult) {
                     Text(
                         text = result.clarityScore.toString(),
                         style = MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.ExtraBold,
                             fontFeatureSettings = "tnum",
                         ),
@@ -538,7 +529,7 @@ private fun ClarityScoreHeroCard(result: CoachingResult) {
                     Text(
                         text = stringResource(R.string.clarity_ring_label),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = spatial.textSecondary,
                     )
                 }
             }
@@ -561,7 +552,7 @@ private fun ClarityScoreHeroCard(result: CoachingResult) {
                 Text(
                     text = result.oneLineVerdict,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = spatial.textPrimary,
                 )
             }
         }
@@ -569,16 +560,14 @@ private fun ClarityScoreHeroCard(result: CoachingResult) {
 }
 
 /**
- * Highlighted callout card surfacing Gemini 4's single highest-impact delivery fix.
- *
- * @param topFix Behavioral coaching instruction.
+ * Highlighted callout card surfacing single highest-impact delivery fix.
  */
 @Composable
 private fun TopFixCard(topFix: String) {
-    val ext = SpeakStreakTheme.extendedColors
-    Duo3DCard(
-        containerColor = ext.streakOrange.copy(alpha = 0.12f),
-        borderColor = ext.streakOrange,
+    val spatial = SpeakStreakTheme.spatial
+    SpatialGlassCard(
+        accentBorderTint = spatial.riskMedium,
+        contentPadding = PaddingValues(16.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -587,42 +576,45 @@ private fun TopFixCard(topFix: String) {
             Icon(
                 imageVector = Icons.Filled.TrackChanges,
                 contentDescription = null,
-                tint = ext.streakOrange,
+                tint = spatial.riskMedium,
                 modifier = Modifier.size(20.dp),
             )
             Text(
                 text = stringResource(R.string.top_fix_label),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                color = ext.streakOrange,
+                color = spatial.riskMedium,
             )
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = topFix,
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
+            color = spatial.textPrimary,
         )
     }
 }
 
 /**
- * Renders the 3 on-device telemetry tiles (WPM, Fillers, Max Pause) plus per-word filler chips.
- *
- * @param telemetry Verified local SpeechTelemetry snapshot.
+ * Renders the 2x2 BentoMetricTile grid (WPM, Clarity highlighted, Fillers, Long pauses)
+ * plus per-word filler chips.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TelemetryBadgesSection(telemetry: SpeechTelemetry) {
-    val ext = SpeakStreakTheme.extendedColors
+private fun TelemetryBadgesSection(
+    telemetry: SpeechTelemetry,
+    clarityScore: Int? = null,
+    clarityTag: String? = null,
+) {
+    val spatial = SpeakStreakTheme.spatial
 
     val (wpmStatusText, wpmColor) = when (telemetry.paceStatus) {
-        PaceStatus.ON_TARGET -> stringResource(R.string.telemetry_wpm_target) to ext.featherGreen
-        PaceStatus.TOO_SLOW -> stringResource(R.string.telemetry_wpm_slow) to ext.streakOrange
-        PaceStatus.SLIGHTLY_FAST -> stringResource(R.string.telemetry_wpm_fast) to ext.streakOrange
-        PaceStatus.RUSHING -> stringResource(R.string.telemetry_wpm_rushing) to ext.coralRed
+        PaceStatus.ON_TARGET -> stringResource(R.string.telemetry_wpm_target) to spatial.emerald
+        PaceStatus.TOO_SLOW -> stringResource(R.string.telemetry_wpm_slow) to spatial.riskMedium
+        PaceStatus.SLIGHTLY_FAST -> stringResource(R.string.telemetry_wpm_fast) to spatial.riskMedium
+        PaceStatus.RUSHING -> stringResource(R.string.telemetry_wpm_rushing) to spatial.riskHigh
     }
 
-    val fillerColor = if (telemetry.fillerCount == 0) ext.featherGreen else ext.coralRed
+    val fillerColor = if (telemetry.fillerCount == 0) spatial.emerald else spatial.riskHigh
     val topDetectedFillers = telemetry.fillerCountsByWord.keys
         .take(2)
         .joinToString(", ")
@@ -637,39 +629,71 @@ private fun TelemetryBadgesSection(telemetry: SpeechTelemetry) {
         stringResource(R.string.telemetry_fillers_plural_format, telemetry.fillerCount)
     }
 
-    val pauseColor = if (telemetry.isPauseSteady) ext.featherGreen else ext.streakOrange
+    val pauseColor = if (telemetry.isPauseSteady) spatial.emerald else spatial.riskMedium
     val pauseSub = if (telemetry.isPauseSteady) {
         stringResource(R.string.telemetry_pause_steady)
     } else {
         stringResource(R.string.telemetry_pause_long)
     }
 
+    val clarityColor = when {
+        clarityScore == null -> spatial.textSecondary
+        clarityScore >= AppConfig.CLARITY_TIER_CHEERING_MIN -> spatial.emerald
+        clarityScore >= AppConfig.CLARITY_TIER_ENCOURAGING_MIN -> spatial.riskMedium
+        else -> spatial.riskHigh
+    }
+    val claritySub = when {
+        !clarityTag.isNullOrBlank() -> clarityTag
+        clarityScore == null -> "Scoring..."
+        clarityScore >= AppConfig.CLARITY_TIER_CHEERING_MIN -> "Executive"
+        clarityScore >= AppConfig.CLARITY_TIER_ENCOURAGING_MIN -> "Strong"
+        else -> "Focus Area"
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Row 1: WPM + Clarity (Clarity highlighted in solid Primary color when scored)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TelemetryStatTile(
+            BentoMetricTile(
                 label = stringResource(R.string.telemetry_wpm_label),
                 value = telemetry.wordsPerMinute.toString(),
+                statusColor = wpmColor,
                 subLabel = wpmStatusText,
-                accentColor = wpmColor,
                 modifier = Modifier.weight(1f),
             )
-            TelemetryStatTile(
+            BentoMetricTile(
+                label = "Clarity",
+                value = clarityScore?.let { "$it/100" } ?: "\u2014",
+                statusColor = clarityColor,
+                subLabel = claritySub,
+                isHighlighted = clarityScore != null,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("telemetry_clarity_tile"),
+            )
+        }
+
+        // Row 2: Fillers + Long pauses
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BentoMetricTile(
                 label = stringResource(R.string.telemetry_fillers_label),
                 value = telemetry.fillerCount.toString(),
+                statusColor = fillerColor,
                 subLabel = fillerSub,
-                accentColor = fillerColor,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("telemetry_fillers_tile"),
             )
-            TelemetryStatTile(
-                label = stringResource(R.string.telemetry_pause_label),
+            BentoMetricTile(
+                label = "Long pauses",
                 value = String.format(Locale.US, "%.1fs", telemetry.longestPauseSeconds),
+                statusColor = pauseColor,
                 subLabel = pauseSub,
-                accentColor = pauseColor,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -683,18 +707,21 @@ private fun TelemetryBadgesSection(telemetry: SpeechTelemetry) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(ext.coralRed.copy(alpha = 0.14f))
+                            .background(spatial.riskHigh.copy(alpha = 0.14f))
                             .border(
-                                width = 1.5.dp,
-                                color = ext.coralRed.copy(alpha = 0.45f),
+                                width = 1.dp,
+                                color = spatial.riskHigh.copy(alpha = 0.45f),
                                 shape = RoundedCornerShape(10.dp),
                             )
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.filler_breakdown_chip_format, word, count),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = ext.coralRed,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = spatial.riskHigh,
                         )
                     }
                 }
@@ -703,82 +730,23 @@ private fun TelemetryBadgesSection(telemetry: SpeechTelemetry) {
     }
 }
 
-/**
- * Single compact Duolingo 3D stat tile inside the 3-column telemetry row.
- *
- * @param label Metric name.
- * @param value Large tabular numeric reading.
- * @param subLabel Status tag below the reading.
- * @param accentColor Semantic status color.
- * @param modifier Weight modifier.
- */
-@Composable
-private fun TelemetryStatTile(
-    label: String,
-    value: String,
-    subLabel: String,
-    accentColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    Duo3DCard(
-        modifier = modifier,
-        contentPadding = PaddingValues(12.dp),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    fontFeatureSettings = "tnum",
-                ),
-                color = accentColor,
-            )
-            Text(
-                text = subLabel,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = accentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/**
- * Duolingo-styled workplace Grammar Check card rendering grammarSummary plus either up to 3
- * strikethrough-coral -> bold-green corrections with concise reasons, or a clean green checkmark
- * pill when no fixes are needed. Supports both Light and Dark themes seamlessly.
- *
- * @param grammarSummary Single-sentence executive grammar takeaway from Gemini 4.
- * @param grammarCorrections Up to 3 concrete GrammarCorrection items.
- */
 @Composable
 private fun GrammarCheckCard(
     grammarSummary: String,
     grammarCorrections: List<GrammarCorrection>,
 ) {
-    val ext = SpeakStreakTheme.extendedColors
+    val spatial = SpeakStreakTheme.spatial
     val isClean = grammarCorrections.isEmpty()
-    val badgeColor = if (isClean) ext.featherGreen else ext.skyBlue
+    val badgeColor = if (isClean) spatial.emerald else spatial.riskMedium
     val badgeLabel = when {
         isClean -> stringResource(R.string.grammar_badge_clean)
         grammarCorrections.size == 1 -> stringResource(R.string.grammar_badge_single_fix)
         else -> stringResource(R.string.grammar_badge_plural_fixes_format, grammarCorrections.size)
     }
 
-    Duo3DCard(
-        containerColor = ext.cardFace,
-        borderColor = ext.cardLip,
+    SpatialGlassCard(
         modifier = Modifier.testTag("grammar_check_card"),
+        contentPadding = PaddingValues(16.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -798,14 +766,14 @@ private fun GrammarCheckCard(
                 Text(
                     text = stringResource(R.string.grammar_check_title),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = spatial.textPrimary,
                 )
             }
 
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .background(badgeColor.copy(alpha = 0.16f))
+                    .background(badgeColor.copy(alpha = 0.14f))
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
                 Text(
@@ -821,7 +789,7 @@ private fun GrammarCheckCard(
             Text(
                 text = grammarSummary,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = spatial.textPrimary,
             )
         }
 
@@ -832,10 +800,10 @@ private fun GrammarCheckCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(ext.featherGreen.copy(alpha = 0.14f))
+                    .background(spatial.emerald.copy(alpha = 0.12f))
                     .border(
-                        width = 1.5.dp,
-                        color = ext.featherGreen.copy(alpha = 0.50f),
+                        width = 1.dp,
+                        color = spatial.emerald.copy(alpha = 0.45f),
                         shape = RoundedCornerShape(12.dp),
                     )
                     .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -845,13 +813,13 @@ private fun GrammarCheckCard(
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
                     contentDescription = null,
-                    tint = ext.featherGreen,
+                    tint = spatial.emerald,
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
                     text = stringResource(R.string.grammar_clean_pill_text),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                    color = ext.featherGreen,
+                    color = spatial.emerald,
                 )
             }
         } else {
@@ -861,7 +829,8 @@ private fun GrammarCheckCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(ext.surfaceElevated)
+                            .background(spatial.elevatedSurface)
+                            .border(1.dp, spatial.borderBottom, RoundedCornerShape(14.dp))
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -869,7 +838,7 @@ private fun GrammarCheckCard(
                             text = buildAnnotatedString {
                                 withStyle(
                                     SpanStyle(
-                                        color = ext.coralRed,
+                                        color = spatial.riskHigh,
                                         fontWeight = FontWeight.SemiBold,
                                         textDecoration = TextDecoration.LineThrough,
                                     ),
@@ -878,15 +847,15 @@ private fun GrammarCheckCard(
                                 }
                                 withStyle(
                                     SpanStyle(
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = spatial.textSecondary,
                                         fontWeight = FontWeight.Bold,
                                     ),
                                 ) {
-                                    append("  →  ")
+                                    append("  \u2192  ")
                                 }
                                 withStyle(
                                     SpanStyle(
-                                        color = ext.featherGreen,
+                                        color = spatial.emerald,
                                         fontWeight = FontWeight.ExtraBold,
                                     ),
                                 ) {
@@ -899,7 +868,7 @@ private fun GrammarCheckCard(
                             Text(
                                 text = correction.reason,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = spatial.textSecondary,
                             )
                         }
                     }
@@ -910,17 +879,18 @@ private fun GrammarCheckCard(
 }
 
 /**
- * Scannable "Say This Instead" executive domain vocabulary upgrade chips.
+ * Clean "Say this instead" executive vocab upgrade card:
+ * muted strikethrough weak phrase -> primary emerald arrow -> bold executive replacement.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VocabularyUpgradesCard(upgrades: List<ExecutiveVocabUpgrade>) {
-    val ext = SpeakStreakTheme.extendedColors
+    val spatial = SpeakStreakTheme.spatial
 
-    Duo3DCard(
-        containerColor = ext.cardFace,
-        borderColor = ext.masteryPurple.copy(alpha = 0.65f),
+    SpatialGlassCard(
+        accentBorderTint = spatial.emerald,
         modifier = Modifier.testTag("vocab_upgrades_card"),
+        contentPadding = PaddingValues(16.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -934,26 +904,30 @@ private fun VocabularyUpgradesCard(upgrades: List<ExecutiveVocabUpgrade>) {
                 Icon(
                     imageVector = Icons.Filled.AutoAwesome,
                     contentDescription = null,
-                    tint = ext.masteryPurple,
+                    tint = spatial.emerald,
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
-                    text = "Say This Instead",
+                    text = "Say this instead",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = spatial.textPrimary,
                 )
             }
 
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(ext.masteryPurple.copy(alpha = 0.16f))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(spatial.emerald.copy(alpha = 0.14f))
+                    .border(1.dp, spatial.emerald.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
             ) {
                 Text(
                     text = "${upgrades.size} Upgrades",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                    color = ext.masteryPurple,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    color = spatial.emerald,
                 )
             }
         }
@@ -966,9 +940,10 @@ private fun VocabularyUpgradesCard(upgrades: List<ExecutiveVocabUpgrade>) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(ext.surfaceElevated)
+                        .background(spatial.elevatedSurface)
+                        .border(1.dp, spatial.borderBottom, RoundedCornerShape(14.dp))
                         .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -977,68 +952,67 @@ private fun VocabularyUpgradesCard(upgrades: List<ExecutiveVocabUpgrade>) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(ext.coralRed.copy(alpha = 0.14f))
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                .background(spatial.recessedTrack)
+                                .border(1.dp, spatial.borderBottom, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 9.dp, vertical = 5.dp),
                         ) {
                             Text(
                                 text = "\"${upgrade.weakPhrase}\"",
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Medium,
                                     textDecoration = TextDecoration.LineThrough,
                                 ),
-                                color = ext.coralRed,
+                                color = spatial.textSecondary,
                             )
                         }
 
                         Text(
-                            text = "→",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = "\u2192",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = spatial.emerald,
                             modifier = Modifier.align(Alignment.CenterVertically),
                         )
 
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(ext.featherGreen.copy(alpha = 0.16f))
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                .background(spatial.emerald.copy(alpha = 0.14f))
+                                .border(1.dp, spatial.emerald.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 9.dp, vertical = 5.dp),
                         ) {
                             Text(
                                 text = "\"${upgrade.executiveUpgrade}\"",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                color = ext.featherGreen,
+                                color = spatial.emerald,
                             )
                         }
                     }
 
-                    Text(
-                        text = upgrade.domainContext,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = ext.skyBlue,
-                    )
+                    if (upgrade.domainContext.isNotBlank()) {
+                        Text(
+                            text = upgrade.domainContext.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = spatial.textSecondary,
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/**
- * Contrasts the user's raw spoken transcript (with Coral Red filler highlights) against Gemini 4's
- * grounded, filler-free executive rewrite.
- *
- * @param originalTranscript Verbatim spoken or sample text.
- * @param fillerOccurrences Non-overlapping filler spans from TelemetryEngine.
- * @param rewrittenTranscript Grounded 2-3 sentence executive rewrite from Gemini 4.
- */
 @Composable
 private fun BeforeVsAfterCard(
     originalTranscript: String,
     fillerOccurrences: List<FillerOccurrence>,
     rewrittenTranscript: String,
 ) {
-    val ext = SpeakStreakTheme.extendedColors
+    val spatial = SpeakStreakTheme.spatial
 
-    Duo3DCard {
+    SpatialGlassCard(contentPadding = PaddingValues(16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1047,18 +1021,18 @@ private fun BeforeVsAfterCard(
             Text(
                 text = stringResource(R.string.before_after_title),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = spatial.textPrimary,
             )
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .background(ext.featherGreen.copy(alpha = 0.16f))
+                    .background(spatial.emerald.copy(alpha = 0.14f))
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
                 Text(
                     text = stringResource(R.string.executive_polish_badge),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                    color = ext.featherGreen,
+                    color = spatial.emerald,
                 )
             }
         }
@@ -1069,23 +1043,24 @@ private fun BeforeVsAfterCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(ext.surfaceElevated)
+                .background(spatial.elevatedSurface)
+                .border(1.dp, spatial.borderBottom, RoundedCornerShape(14.dp))
                 .padding(12.dp),
         ) {
             Text(
                 text = stringResource(R.string.before_take_label),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = spatial.textSecondary,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = buildHighlightedTranscript(
                     raw = originalTranscript,
                     occurrences = fillerOccurrences,
-                    highlightColor = ext.coralRed,
+                    highlightColor = spatial.riskHigh,
                 ),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = spatial.textPrimary,
             )
         }
 
@@ -1095,10 +1070,10 @@ private fun BeforeVsAfterCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(ext.featherGreen.copy(alpha = 0.12f))
+                .background(spatial.emerald.copy(alpha = 0.10f))
                 .border(
-                    width = 1.5.dp,
-                    color = ext.featherGreen.copy(alpha = 0.55f),
+                    width = 1.dp,
+                    color = spatial.emerald.copy(alpha = 0.45f),
                     shape = RoundedCornerShape(14.dp),
                 )
                 .padding(12.dp),
@@ -1106,25 +1081,20 @@ private fun BeforeVsAfterCard(
             Text(
                 text = stringResource(R.string.after_rewritten_label),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                color = ext.featherGreen,
+                color = spatial.emerald,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = rewrittenTranscript,
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = spatial.textPrimary,
             )
         }
     }
 }
 
 /**
- * Builds an AnnotatedString highlighting detected filler spans in Coral Red bold styling.
- *
- * @param raw Original spoken transcript.
- * @param occurrences Sorted non-overlapping FillerOccurrences.
- * @param highlightColor Accent color applied to filler spans.
- * @return Styled AnnotatedString.
+ * Builds an AnnotatedString highlighting detected filler spans in Risk High bold styling.
  */
 private fun buildHighlightedTranscript(
     raw: String,
@@ -1161,22 +1131,19 @@ private fun buildHighlightedTranscript(
 
 /**
  * Renders the 4 ordered PREP or STAR framework coaching step cards.
- *
- * @param frameworkName Evaluated framework label ("PREP" or "STAR").
- * @param steps Four ordered FrameworkStepFeedback items.
  */
 @Composable
 private fun FrameworkBreakdownSection(
     frameworkName: String,
     steps: List<FrameworkStepFeedback>,
 ) {
-    val ext = SpeakStreakTheme.extendedColors
+    val spatial = SpeakStreakTheme.spatial
 
-    Duo3DCard {
+    SpatialGlassCard(contentPadding = PaddingValues(16.dp)) {
         Text(
             text = stringResource(R.string.breakdown_title_format, frameworkName),
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-            color = MaterialTheme.colorScheme.onSurface,
+            color = spatial.textPrimary,
         )
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -1185,8 +1152,9 @@ private fun FrameworkBreakdownSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(ext.surfaceElevated)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(spatial.elevatedSurface)
+                        .border(1.dp, spatial.borderBottom, RoundedCornerShape(14.dp))
                         .padding(12.dp),
                     verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1195,25 +1163,28 @@ private fun FrameworkBreakdownSection(
                         modifier = Modifier
                             .size(30.dp)
                             .clip(CircleShape)
-                            .background(ext.skyBlue.copy(alpha = 0.20f)),
+                            .background(spatial.emerald.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = step.badge,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = ext.skyBlue,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.ExtraBold,
+                            ),
+                            color = spatial.emerald,
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = step.title,
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = spatial.textPrimary,
                         )
                         Text(
                             text = step.guidance,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = spatial.textSecondary,
                         )
                     }
                 }
@@ -1223,42 +1194,50 @@ private fun FrameworkBreakdownSection(
 }
 
 /**
- * Sticky bottom bar with Outline "PRACTICE AGAIN" and Feather Green "CONTINUE PATH" 3D buttons.
- *
- * @param onRetryDrill Callback resetting for another 60s speaking rep.
- * @param onContinuePath Callback returning to the winding 4-lesson HomePathScreen.
+ * Sticky bottom bar with Retry outline button and 4dp-lip Tactile Primary "Start next rep" button.
  */
 @Composable
 private fun ResultBottomActionRow(
     onRetryDrill: () -> Unit,
     onContinuePath: () -> Unit,
 ) {
+    val spatial = SpeakStreakTheme.spatial
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .background(spatial.canvas)
             .navigationBarsPadding()
             .padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Duo3DButton(
+        OutlinedButton(
             onClick = onRetryDrill,
-            style = DuoButtonStyle.OUTLINE,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, spatial.borderTop),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = spatial.textPrimary),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
             modifier = Modifier
-                .weight(1f)
+                .weight(0.36f)
+                .height(54.dp)
                 .testTag("retry_drill_button"),
         ) {
-            Text(text = stringResource(R.string.cta_retry_drill))
+            Text(
+                text = "Retry",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            )
         }
 
-        Duo3DButton(
+        Tactile3DButton(
             onClick = onContinuePath,
-            style = DuoButtonStyle.GREEN,
+            variant = SpatialButtonVariant.PRIMARY,
+            cornerRadius = 18.dp,
             modifier = Modifier
-                .weight(1f)
+                .weight(0.64f)
                 .testTag("continue_path_button"),
         ) {
-            Text(text = stringResource(R.string.cta_back_to_path))
+            Text(text = "Start next rep")
         }
     }
 }

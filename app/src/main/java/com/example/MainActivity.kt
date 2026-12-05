@@ -22,8 +22,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.speakstreak.app.data.ThemePreference
@@ -62,14 +64,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: SpeakStreakViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            val effectiveDarkTheme = when (uiState.themePreference) {
-                ThemePreference.SYSTEM -> isSystemInDarkTheme()
-                ThemePreference.DARK -> true
-                ThemePreference.LIGHT -> false
-            }
+            var isActionOpsRoom by rememberSaveable { mutableStateOf(false) }
+            val effectiveDarkTheme = uiState.themePreference == ThemePreference.DARK
 
-            SpeakStreakTheme(isDarkTheme = effectiveDarkTheme) {
-                SpeakStreakNavHost(viewModel = viewModel)
+            SpeakStreakTheme(
+                isDarkTheme = effectiveDarkTheme,
+                isActionOpsRoom = isActionOpsRoom,
+            ) {
+                SpeakStreakNavHost(
+                    viewModel = viewModel,
+                    onRoomChanged = { inActionOps -> isActionOpsRoom = inActionOps },
+                )
             }
         }
     }

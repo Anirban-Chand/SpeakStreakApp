@@ -17,6 +17,9 @@
 package com.speakstreak.app.ui.theme
 
 import android.app.Activity
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -25,6 +28,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
@@ -85,63 +89,95 @@ data class SpeakStreakExtendedColors(
 
 private val DuoDarkExtendedColors = SpeakStreakExtendedColors(
     isDark = true,
-    featherGreenLip = DuoFeatherGreenLipDark,
-    cardFace = DuoDarkCard,
-    cardLip = DuoDarkBorder,
-    surfaceElevated = DuoDarkElevated,
+    featherGreen = Color(0xFF2FD6A1),
+    featherGreenLip = Color(0xFF1CA87C),
+    streakOrange = Color(0xFFF0A02E),
+    streakOrangeLip = Color(0xFFC47D18),
+    coralRed = Color(0xFFFF6B5E),
+    coralRedLip = Color(0xFFC94439),
+    crownGold = Color(0xFFF0A02E),
+    crownGoldLip = Color(0xFFC47D18),
+    cardFace = Color(0xFF121D20),
+    cardLip = Color(0xFF223539),
+    surfaceElevated = Color(0xFF18262A),
     correctBannerBg = DuoCorrectBannerDark,
     wrongBannerBg = DuoWrongBannerDark,
 )
 
 private val DuoLightExtendedColors = SpeakStreakExtendedColors(
     isDark = false,
-    featherGreenLip = DuoFeatherGreenLipLight,
-    cardFace = DuoLightCard,
-    cardLip = DuoLightBorder,
-    surfaceElevated = DuoLightElevated,
+    featherGreen = Color(0xFF0B6B4F),
+    featherGreenLip = Color(0xFF074E39),
+    streakOrange = Color(0xFFB8730F),
+    streakOrangeLip = Color(0xFF8C5608),
+    coralRed = Color(0xFFC8372D),
+    coralRedLip = Color(0xFF96261E),
+    crownGold = Color(0xFFF0A02E),
+    crownGoldLip = Color(0xFF9A5B06),
+    cardFace = Color(0xFFF6FBF7),
+    cardLip = Color(0xFFC6D9CB),
+    surfaceElevated = Color(0xFFEDF5EF),
     correctBannerBg = DuoCorrectBannerLight,
     wrongBannerBg = DuoWrongBannerLight,
 )
 
 private val LocalSpeakStreakExtendedColors = staticCompositionLocalOf {
-    DuoDarkExtendedColors
+    DuoLightExtendedColors
 }
 
-private val SpeakStreakDarkColorScheme = darkColorScheme(
-    primary = DuoFeatherGreen,
-    onPrimary = Color(0xFF0A1A00),
+private fun buildDarkColorScheme(
+    background: Color,
+    surface: Color,
+    primary: Color,
+    onPrimary: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    border: Color,
+    error: Color,
+) = darkColorScheme(
+    primary = primary,
+    onPrimary = onPrimary,
     secondary = DuoSkyBlue,
     onSecondary = Color(0xFF041C29),
     tertiary = DuoMasteryPurple,
     onTertiary = Color(0xFF1F0933),
-    background = DuoDarkCanvas,
-    onBackground = DuoDarkText,
-    surface = DuoDarkCard,
-    onSurface = DuoDarkText,
-    surfaceVariant = DuoDarkElevated,
-    onSurfaceVariant = DuoDarkMuted,
-    outline = DuoDarkBorder,
-    outlineVariant = DuoDarkBorder,
-    error = DuoCoralRed,
+    background = background,
+    onBackground = textPrimary,
+    surface = surface,
+    onSurface = textPrimary,
+    surfaceVariant = Color(0xFF18262A),
+    onSurfaceVariant = textSecondary,
+    outline = border,
+    outlineVariant = border,
+    error = error,
     onError = Color.White,
 )
 
-private val SpeakStreakLightColorScheme = lightColorScheme(
-    primary = DuoFeatherGreen,
-    onPrimary = Color.White,
+private fun buildLightColorScheme(
+    background: Color,
+    surface: Color,
+    primary: Color,
+    onPrimary: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    border: Color,
+    error: Color,
+) = lightColorScheme(
+    primary = primary,
+    onPrimary = onPrimary,
     secondary = DuoSkyBlue,
     onSecondary = Color.White,
     tertiary = DuoMasteryPurple,
     onTertiary = Color.White,
-    background = DuoLightCanvas,
-    onBackground = DuoLightText,
-    surface = DuoLightCard,
-    onSurface = DuoLightText,
-    surfaceVariant = DuoLightElevated,
-    onSurfaceVariant = DuoLightMuted,
-    outline = DuoLightBorder,
-    outlineVariant = DuoLightBorder,
-    error = DuoCoralRed,
+    background = background,
+    onBackground = textPrimary,
+    surface = surface,
+    onSurface = textPrimary,
+    surfaceVariant = Color(0xFFEDF5EF),
+    onSurfaceVariant = textSecondary,
+    outline = border,
+    outlineVariant = border,
+    error = error,
     onError = Color.White,
 )
 
@@ -164,6 +200,11 @@ object SpeakStreakTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalSpeakStreakExtendedColors.current
+
+    val spatial: SpatialPalette
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalSpatialPalette.current
 }
 
 /**
@@ -175,13 +216,17 @@ object SpeakStreakTheme {
  */
 @Composable
 fun SpeakStreakTheme(
-    isDarkTheme: Boolean = true,
+    isDarkTheme: Boolean = false,
+    isActionOpsRoom: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    LaunchedEffect(isDarkTheme) {
+    LaunchedEffect(isDarkTheme, isActionOpsRoom) {
         SpeakStreakLogger.logFunctionCall(
             fn = "SpeakStreakTheme",
-            params = mapOf("isDarkTheme" to isDarkTheme),
+            params = mapOf(
+                "isDarkTheme" to isDarkTheme,
+                "isActionOpsRoom" to isActionOpsRoom,
+            ),
         )
     }
 
@@ -195,11 +240,94 @@ fun SpeakStreakTheme(
         }
     }
 
-    val colorScheme = if (isDarkTheme) SpeakStreakDarkColorScheme else SpeakStreakLightColorScheme
+    val target = if (isDarkTheme) SpatialDarkPalette else SpatialLightPalette
+    val animSpec = tween<Color>(durationMillis = 320)
+
+    val canvas by animateColorAsState(target.canvas, animSpec, label = "theme_canvas")
+    val elevatedSurface by animateColorAsState(target.elevatedSurface, animSpec, label = "theme_elevated")
+    val glassCard by animateColorAsState(target.glassCard, animSpec, label = "theme_glass")
+    val glassTop by animateColorAsState(target.glassCardTopSheen, animSpec, label = "theme_glass_top")
+    val borderTop by animateColorAsState(target.borderTop, animSpec, label = "theme_border_top")
+    val borderBottom by animateColorAsState(target.borderBottom, animSpec, label = "theme_border_bottom")
+    val recessedTrack by animateColorAsState(target.recessedTrack, animSpec, label = "theme_recessed")
+    val textPrimary by animateColorAsState(target.textPrimary, animSpec, label = "theme_text_primary")
+    val textSecondary by animateColorAsState(target.textSecondary, animSpec, label = "theme_text_secondary")
+    val emerald by animateColorAsState(target.emerald, animSpec, label = "theme_emerald")
+    val emeraldHighlight by animateColorAsState(target.emeraldHighlight, animSpec, label = "theme_emerald_hi")
+    val emeraldLip by animateColorAsState(target.emeraldLip, animSpec, label = "theme_emerald_lip")
+    val onEmerald by animateColorAsState(target.onEmerald, animSpec, label = "theme_on_emerald")
+    val xpPillBg by animateColorAsState(target.xpPillBg, animSpec, label = "theme_xp_bg")
+    val xpPillText by animateColorAsState(target.xpPillText, animSpec, label = "theme_xp_text")
+    val riskHigh by animateColorAsState(target.riskHigh, animSpec, label = "theme_risk_high")
+    val riskHighHighlight by animateColorAsState(target.riskHighHighlight, animSpec, label = "theme_risk_high_hi")
+    val riskHighLip by animateColorAsState(target.riskHighLip, animSpec, label = "theme_risk_high_lip")
+    val riskMedium by animateColorAsState(target.riskMedium, animSpec, label = "theme_risk_med")
+    val riskMediumHighlight by animateColorAsState(target.riskMediumHighlight, animSpec, label = "theme_risk_med_hi")
+    val neutralFace by animateColorAsState(target.neutralFace, animSpec, label = "theme_neutral_face")
+    val neutralLip by animateColorAsState(target.neutralLip, animSpec, label = "theme_neutral_lip")
+    val cardRadius by animateDpAsState(
+        targetValue = if (isActionOpsRoom) 12.dp else 18.dp,
+        animationSpec = tween(durationMillis = 260),
+        label = "theme_card_radius",
+    )
+
+    val spatialPalette = SpatialPalette(
+        isDark = isDarkTheme,
+        isActionOpsRoom = isActionOpsRoom,
+        cardCornerRadius = cardRadius,
+        canvas = canvas,
+        elevatedSurface = elevatedSurface,
+        glassCard = glassCard,
+        glassCardTopSheen = glassTop,
+        borderTop = borderTop,
+        borderBottom = borderBottom,
+        recessedTrack = recessedTrack,
+        textPrimary = textPrimary,
+        textSecondary = textSecondary,
+        emerald = emerald,
+        emeraldHighlight = emeraldHighlight,
+        emeraldLip = emeraldLip,
+        onEmerald = onEmerald,
+        xpAccent = target.xpAccent,
+        xpPillBg = xpPillBg,
+        xpPillText = xpPillText,
+        riskHigh = riskHigh,
+        riskHighHighlight = riskHighHighlight,
+        riskHighLip = riskHighLip,
+        riskMedium = riskMedium,
+        riskMediumHighlight = riskMediumHighlight,
+        neutralFace = neutralFace,
+        neutralLip = neutralLip,
+    )
+
+    val colorScheme = if (isDarkTheme) {
+        buildDarkColorScheme(
+            background = canvas,
+            surface = glassCard,
+            primary = emerald,
+            onPrimary = onEmerald,
+            textPrimary = textPrimary,
+            textSecondary = textSecondary,
+            border = borderTop,
+            error = riskHigh,
+        )
+    } else {
+        buildLightColorScheme(
+            background = canvas,
+            surface = glassCard,
+            primary = emerald,
+            onPrimary = onEmerald,
+            textPrimary = textPrimary,
+            textSecondary = textSecondary,
+            border = borderTop,
+            error = riskHigh,
+        )
+    }
     val extendedColors = if (isDarkTheme) DuoDarkExtendedColors else DuoLightExtendedColors
 
     CompositionLocalProvider(
         LocalSpeakStreakExtendedColors provides extendedColors,
+        LocalSpatialPalette provides spatialPalette,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

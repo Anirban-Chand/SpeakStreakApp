@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.speakstreak.app.audio.SoundEffect
 import com.speakstreak.app.config.AppConfig
@@ -52,6 +53,9 @@ const val ROUTE_DRILL_RECORDER = "drill_recorder"
 /** Unique Navigation route for CoachingResultScreen. */
 const val ROUTE_COACHING_RESULT = "coaching_result"
 
+/** Unique Navigation route for ProfilePreferencesScreen. */
+const val ROUTE_PROFILE_PREFERENCES = "profile_preferences"
+
 /**
  * Root Navigation Compose host coordinating all 4 Duolingo path screens with horizontal slide + fade transitions.
  *
@@ -60,6 +64,7 @@ const val ROUTE_COACHING_RESULT = "coaching_result"
 @Composable
 fun SpeakStreakNavHost(
     viewModel: SpeakStreakViewModel = viewModel(),
+    onRoomChanged: (Boolean) -> Unit = {},
 ) {
     LaunchedEffect(Unit) {
         SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost")
@@ -68,6 +73,14 @@ fun SpeakStreakNavHost(
     val navController = rememberNavController()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val duration = AppConfig.NAV_TRANSITION_DURATION_MS
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+
+    val inActionOpsRoom = currentRoute == ROUTE_DRILL_RECORDER &&
+        uiState.speakingMode == SpeakingScreenMode.ACTION_OPS
+    LaunchedEffect(inActionOpsRoom) {
+        onRoomChanged(inActionOpsRoom)
+    }
 
     var didAutoRoute by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -114,8 +127,6 @@ fun SpeakStreakNavHost(
             HomePathScreen(
                 uiState = uiState,
                 onSelectTrack = viewModel::selectTrack,
-                onToggleSound = viewModel::toggleSoundEnabled,
-                onToggleTheme = viewModel::toggleTheme,
                 onSelectLesson = { lesson ->
                     SpeakStreakLogger.logFunctionCall(
                         fn = "SpeakStreakNavHost.onSelectLesson",
@@ -141,7 +152,32 @@ fun SpeakStreakNavHost(
                     viewModel.openActionOpsMode()
                     navController.navigate(ROUTE_DRILL_RECORDER)
                 },
-                onSaveProfileSettings = viewModel::saveProfileSettings,
+                onOpenProfile = {
+                    SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.openProfilePreferences")
+                    navController.navigate(ROUTE_PROFILE_PREFERENCES) {
+                        launchSingleTop = true
+                    }
+                },
+                onStartRecording = viewModel::startRecording,
+                onStopRecording = viewModel::stopRecording,
+                onPermissionDenied = viewModel::onRecordAudioPermissionDenied,
+                onToggleSampleSpeech = viewModel::toggleSampleSpeech,
+                onGetCoaching = {
+                    if (viewModel.requestGeminiCoaching()) {
+                        navController.navigate(ROUTE_COACHING_RESULT)
+                    }
+                },
+            )
+        }
+
+        composable(ROUTE_PROFILE_PREFERENCES) {
+            ProfilePreferencesScreen(
+                uiState = uiState,
+                onBack = {
+                    SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.popFromProfilePreferences")
+                    navController.popBackStack()
+                },
+                onSavePreferences = viewModel::saveProfileSettings,
             )
         }
 
@@ -234,6 +270,7 @@ fun SpeakStreakNavHost(
                 onContinuePath = {
                     SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.continueToHomePath")
                     viewModel.stopCharacterVoice()
+                    viewModel.prepareFreshDrill()
                     navController.popBackStack(ROUTE_HOME_PATH, inclusive = false)
                 },
                 onRetryDrill = {

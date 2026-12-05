@@ -71,15 +71,14 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.logging.SpeakStreakLogger
-import com.speakstreak.app.model.CharacterMood
 import com.speakstreak.app.model.Lesson
 import com.speakstreak.app.model.LessonType
 import com.speakstreak.app.model.MultipleChoiceOption
 import com.speakstreak.app.model.WordChipItem
-import com.speakstreak.app.ui.components.CharacterDialogueBubble
 import com.speakstreak.app.ui.components.Duo3DButton
 import com.speakstreak.app.ui.components.Duo3DCard
 import com.speakstreak.app.ui.components.DuoButtonStyle
+import com.speakstreak.app.ui.components.PersonaStageCard
 import com.speakstreak.app.ui.state.SpeakStreakUiState
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 
@@ -116,12 +115,6 @@ fun InteractiveSkillLessonScreen(
                 "lessonType" to lesson.type.name,
             ),
         )
-    }
-
-    val currentMood = when {
-        uiState.skillCheckSubmitted && uiState.skillCheckPassed -> CharacterMood.CHEERING
-        uiState.skillCheckSubmitted && !uiState.skillCheckPassed -> CharacterMood.SKEPTICAL
-        else -> lesson.characterMood
     }
 
     val targetProgress = when {
@@ -180,13 +173,13 @@ fun InteractiveSkillLessonScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                 )
 
-                CharacterDialogueBubble(
+                PersonaStageCard(
                     character = lesson.character,
-                    mood = currentMood,
+                    roleLabel = lesson.characterRoleLabel,
                     dialogueText = lesson.characterPromptLine,
                     isSpeakingTts = uiState.isCharacterSpeaking,
+                    headlineBadge = "${lesson.track.title} \u00b7 ${lesson.title}",
                     onToggleSpeak = onToggleCharacterVoice,
-                    roleOverride = lesson.characterRoleLabel,
                 )
 
                 when (lesson.type) {

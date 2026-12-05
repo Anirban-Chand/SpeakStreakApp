@@ -69,7 +69,7 @@ import com.speakstreak.app.telemetry.TelemetryEngine
  * @property coachingState Sealed CoachingUiState driving CoachingResultScreen.
  */
 data class SpeakStreakUiState(
-    val isDarkTheme: Boolean = true,
+    val isDarkTheme: Boolean = false,
     val isSoundEnabled: Boolean = true,
     val selectedTrack: CareerTrack = CareerTrack.SALES,
     val activeLesson: Lesson = LessonCatalog.getLessonsForTrack(CareerTrack.SALES).first(),
@@ -102,7 +102,7 @@ data class SpeakStreakUiState(
     val speakerId: String = "android_demo",
     val defaultOpsTrack: OpsTrack = OpsTrack.LOGISTICS,
     val defaultLandingMode: SpeakingScreenMode = SpeakingScreenMode.PRACTICE,
-    val themePreference: ThemePreference = ThemePreference.DARK,
+    val themePreference: ThemePreference = ThemePreference.LIGHT,
     val sessionHistory: List<SessionMetricPoint> = emptyList(),
 ) {
     /** Full transcript displayed in the editor, joining committed text with active partial speech. */
