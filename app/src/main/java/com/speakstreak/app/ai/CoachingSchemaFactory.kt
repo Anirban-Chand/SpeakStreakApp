@@ -140,7 +140,7 @@ object CoachingSchemaFactory {
     fun buildAuditConfigMap(): Map<String, Any?> {
         SpeakStreakLogger.logFunctionCall(fn = "CoachingSchemaFactory.buildAuditConfigMap")
         return mapOf(
-            "backend" to "GenerativeBackend.googleAI()",
+            "backend" to "GenerativeBackend.agentPlatform(global)",
             "thinkingLevel" to AppConfig.DEFAULT_THINKING_LEVEL.toString(),
             "temperature" to "OMITTED",
             "topP" to "OMITTED",

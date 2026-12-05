@@ -50,7 +50,7 @@ class GeminiCoachClient(
      * Firebase.ai(backend = GenerativeBackend.googleAI()) without explicit context caching.
      */
     private val generativeModel: GenerativeModel by lazy {
-        Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
+        Firebase.ai(backend = GenerativeBackend.agentPlatform()).generativeModel(
             modelName = modelName,
             generationConfig = CoachingSchemaFactory.createGenerationConfig(),
             systemInstruction = content {
