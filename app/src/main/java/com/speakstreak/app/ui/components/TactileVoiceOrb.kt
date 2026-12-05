@@ -54,13 +54,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.speakstreak.app.speech.SpeechCaptureState
 import com.speakstreak.app.speech.SpeechModelState
+import com.speakstreak.app.ui.theme.IbmPlexMono
 import com.speakstreak.app.ui.theme.SpatialGlassCard
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 import java.util.Locale
@@ -312,7 +312,7 @@ fun TactileVoiceOrbCard(
                 Text(
                     text = String.format(Locale.US, "00:%02d", remainingSeconds),
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = IbmPlexMono,
                         fontWeight = FontWeight.ExtraBold,
                         fontFeatureSettings = "tnum",
                     ),

@@ -57,11 +57,11 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.speakstreak.app.model.OpsExecutionResult
+import com.speakstreak.app.ui.theme.IbmPlexMono
 import com.speakstreak.app.ui.theme.SpatialButtonVariant
 import com.speakstreak.app.ui.theme.SpatialGlassCard
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
@@ -131,7 +131,7 @@ fun ActionReceiptCard(
                             )
                             Text(
                                 text = result.toolName,
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = IbmPlexMono),
                                 color = spatial.textSecondary,
                             )
                         }
@@ -148,7 +148,7 @@ fun ActionReceiptCard(
                         Text(
                             text = result.auditId.ifBlank { "EXECUTED" },
                             style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = IbmPlexMono,
                                 fontWeight = FontWeight.ExtraBold,
                             ),
                             color = badgeTint,
@@ -182,7 +182,7 @@ fun ActionReceiptCard(
                         Text(
                             text = "GOVERNED PAYLOAD",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = IbmPlexMono,
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = spatial.emerald,
@@ -199,7 +199,7 @@ fun ActionReceiptCard(
                                 )
                                 Text(
                                     text = value.toString(),
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = IbmPlexMono),
                                     color = spatial.textPrimary,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -226,7 +226,7 @@ fun ActionReceiptCard(
                             Text(
                                 text = "OUTGOING DISPATCH",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = IbmPlexMono,
                                     fontWeight = FontWeight.Bold,
                                 ),
                                 color = spatial.emerald,
@@ -279,7 +279,7 @@ fun ActionReceiptCard(
                     Text(
                         text = "Logged \u00b7 Firestore asia-south1",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = IbmPlexMono,
                             fontWeight = FontWeight.Bold,
                         ),
                         color = spatial.emerald,

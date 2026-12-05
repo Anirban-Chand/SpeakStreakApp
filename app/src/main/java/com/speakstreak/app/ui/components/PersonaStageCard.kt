@@ -23,9 +23,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,11 +55,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.speakstreak.app.model.CoachCharacter
+import com.speakstreak.app.ui.theme.IbmPlexMono
 import com.speakstreak.app.ui.theme.SpatialGlassCard
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 import java.util.Locale
@@ -192,7 +194,7 @@ fun PersonaStageCard(
                         Text(
                             text = initialsFor(character),
                             style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = IbmPlexMono,
                                 fontWeight = FontWeight.ExtraBold,
                             ),
                             color = Color.White,
@@ -279,7 +281,7 @@ fun PersonaStageCard(
                 Text(
                     text = "Chirp 3 HD \u00b7 en-IN",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = IbmPlexMono,
                         fontWeight = FontWeight.Bold,
                     ),
                     color = Color.White,
@@ -393,17 +395,92 @@ private fun MicroEqualizerBadge(accentColor: Color) {
 
 @SuppressLint("DiscouragedApi")
 @Composable
+fun PersonaPortraitCircle(
+    character: CoachCharacter,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    borderWidth: Dp = 1.5.dp,
+    borderColor: Color = SpeakStreakTheme.spatial.borderTop,
+) {
+    val context = LocalContext.current
+    val personaId = character.name.lowercase(Locale.ROOT)
+    val drawableResId = remember(personaId) {
+        context.resources.getIdentifier("persona_$personaId", "drawable", context.packageName)
+    }
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(StudioBackdrop)
+            .border(width = borderWidth, color = borderColor, shape = CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (drawableResId != 0) {
+            Image(
+                painter = painterResource(id = drawableResId),
+                contentDescription = character.displayName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(
+                text = initialsFor(character),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = IbmPlexMono,
+                    fontWeight = FontWeight.ExtraBold,
+                ),
+                color = Color.White,
+            )
+        }
+    }
+}
+
+/**
+ * Compact Mentor & Challenger overlapping circular 3D portrait duo badge for a CareerTrack.
+ */
+@Composable
+fun PersonaDuoBadge(
+    mentor: CoachCharacter,
+    challenger: CoachCharacter,
+    modifier: Modifier = Modifier,
+    avatarSize: Dp = 36.dp,
+) {
+    val spatial = SpeakStreakTheme.spatial
+    val step = avatarSize * 0.62f
+
+    Box(
+        modifier = modifier
+            .width(avatarSize + step)
+            .height(avatarSize),
+    ) {
+        PersonaPortraitCircle(
+            character = mentor,
+            size = avatarSize,
+            borderWidth = 1.5.dp,
+            borderColor = spatial.emerald.copy(alpha = 0.72f),
+            modifier = Modifier.align(Alignment.CenterStart),
+        )
+        PersonaPortraitCircle(
+            character = challenger,
+            size = avatarSize,
+            borderWidth = 2.dp,
+            borderColor = spatial.glassCard,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .offset(x = step),
+        )
+    }
+}
+
+@Composable
 private fun PersonaCircularChipItem(
     character: CoachCharacter,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
     val spatial = SpeakStreakTheme.spatial
-    val context = LocalContext.current
     val personaId = character.name.lowercase(Locale.ROOT)
-    val drawableResId = remember(personaId) {
-        context.resources.getIdentifier("persona_$personaId", "drawable", context.packageName)
-    }
 
     Column(
         modifier = Modifier
@@ -413,36 +490,12 @@ private fun PersonaCircularChipItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(50.dp)
-                .clip(CircleShape)
-                .background(StudioBackdrop)
-                .border(
-                    width = if (selected) 2.dp else 1.dp,
-                    color = if (selected) spatial.emerald else spatial.borderTop,
-                    shape = CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (drawableResId != 0) {
-                Image(
-                    painter = painterResource(id = drawableResId),
-                    contentDescription = character.displayName,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Text(
-                    text = initialsFor(character),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.ExtraBold,
-                    ),
-                    color = Color.White,
-                )
-            }
-        }
+        PersonaPortraitCircle(
+            character = character,
+            size = 50.dp,
+            borderWidth = if (selected) 2.dp else 1.dp,
+            borderColor = if (selected) spatial.emerald else spatial.borderTop,
+        )
 
         Text(
             text = character.displayName,

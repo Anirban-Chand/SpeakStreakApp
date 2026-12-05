@@ -36,11 +36,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -61,7 +62,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,6 +71,7 @@ import com.speakstreak.app.data.LessonCatalog
 import com.speakstreak.app.data.ProgressStore
 import com.speakstreak.app.model.CareerTrack
 import com.speakstreak.app.model.DomainUnitMeta
+import com.speakstreak.app.ui.theme.IbmPlexMono
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 
 /**
@@ -156,7 +157,7 @@ fun DomainTopBar(
                     Text(
                         text = "\uD83D\uDD25 $streakDays",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = IbmPlexMono,
                             fontWeight = FontWeight.ExtraBold,
                         ),
                         color = spatial.xpPillText,
@@ -165,7 +166,7 @@ fun DomainTopBar(
                     Text(
                         text = "\u26A1 $totalXp XP",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = IbmPlexMono,
                             fontWeight = FontWeight.ExtraBold,
                         ),
                         color = spatial.xpPillText,
@@ -190,7 +191,7 @@ fun DomainTopBar(
                         Text(
                             text = initials,
                             style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = IbmPlexMono,
                                 fontWeight = FontWeight.ExtraBold,
                             ),
                             color = spatial.emerald,
@@ -218,7 +219,7 @@ private fun operatorInitials(speakerId: String): String {
 }
 
 /**
- * Reusable Material 3 ModalBottomSheet allowing users to switch across all 6 Practice career tracks.
+ * Reusable Material 3 ModalBottomSheet allowing users to switch enrolled paths or enroll in new ones.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -227,16 +228,21 @@ fun DomainSwitcherModalSheet(
     completedLessonIds: Set<String>,
     onSelectTrack: (CareerTrack) -> Unit,
     onDismiss: () -> Unit,
+    enrolledPaths: Set<CareerTrack> = setOf(selectedTrack),
+    xpByPath: Map<CareerTrack, Int> = emptyMap(),
 ) {
+    val spatial = SpeakStreakTheme.spatial
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.onBackground,
+        containerColor = spatial.canvas,
+        contentColor = spatial.textPrimary,
     ) {
         DomainSwitcherSheetContent(
             selectedTrack = selectedTrack,
+            enrolledPaths = enrolledPaths,
+            xpByPath = xpByPath,
             completedLessonIds = completedLessonIds,
             onChooseTrack = { chosen ->
                 onSelectTrack(chosen)
@@ -247,77 +253,75 @@ fun DomainSwitcherModalSheet(
 }
 
 /**
- * Interior list rendered inside the top-bar Domain Switcher ModalBottomSheet showing all 6 domains
- * with Mentor & Challenger pairs, animated X/4 progress bars, and Unit Crown indicators.
- *
- * @param selectedTrack Currently active CareerTrack.
- * @param completedLessonIds Completed lesson IDs across all tracks.
- * @param onChooseTrack Callback invoked when a domain row is tapped.
+ * Interior list rendered inside the Switch / Enroll ModalBottomSheet showing all 6 learning paths
+ * with Mentor & Challenger 3D portrait pairs, per-path XP, progress bars, and Switch / Enroll CTAs.
  */
 @Composable
 private fun DomainSwitcherSheetContent(
     selectedTrack: CareerTrack,
+    enrolledPaths: Set<CareerTrack>,
+    xpByPath: Map<CareerTrack, Int>,
     completedLessonIds: Set<String>,
     onChooseTrack: (CareerTrack) -> Unit,
 ) {
+    val spatial = SpeakStreakTheme.spatial
     val allMetas = LessonCatalog.getAllUnitMetas()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = stringResource(R.string.domain_switcher_sheet_title),
+            text = "Switch or enroll learning path",
             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-            color = MaterialTheme.colorScheme.onBackground,
+            color = spatial.textPrimary,
         )
         Text(
-            text = stringResource(R.string.domain_switcher_sheet_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = "Focus on one active role path at a time. Enrolled paths keep their own XP and lesson progress.",
+            style = MaterialTheme.typography.bodySmall,
+            color = spatial.textSecondary,
         )
         Spacer(modifier = Modifier.height(4.dp))
 
         allMetas.forEach { meta ->
+            val isEnrolled = meta.track in enrolledPaths || meta.track == selectedTrack
             DomainCourseOptionRow(
                 meta = meta,
                 isSelected = meta.track == selectedTrack,
+                isEnrolled = isEnrolled,
+                pathXp = xpByPath[meta.track] ?: 0,
                 completedCount = ProgressStore.completedCountForTrack(meta.track, completedLessonIds),
                 hasCrown = ProgressStore.isUnitCrownUnlocked(meta.track, completedLessonIds),
                 onClick = { onChooseTrack(meta.track) },
             )
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(14.dp))
     }
 }
 
 /**
- * Single 3D course row inside the Domain Switcher bottom sheet.
- *
- * @param meta DomainUnitMeta styling & non-repeating character pair.
- * @param isSelected True when this row is the currently active course.
- * @param completedCount Completed lessons count (0..4).
- * @param hasCrown True when Lesson 4's Unit Crown is unlocked.
- * @param onClick Callback invoked on row tap.
+ * Single learning-path row inside the Switch / Enroll bottom sheet using spatial tokens.
  */
 @Composable
 private fun DomainCourseOptionRow(
     meta: DomainUnitMeta,
     isSelected: Boolean,
+    isEnrolled: Boolean,
+    pathXp: Int,
     completedCount: Int,
     hasCrown: Boolean,
     onClick: () -> Unit,
 ) {
-    val ext = SpeakStreakTheme.extendedColors
-    val accent = Color(meta.bannerColorHex)
-    val borderColor = if (isSelected) ext.skyBlue else ext.cardLip
+    val spatial = SpeakStreakTheme.spatial
+    val borderColor = if (isSelected) spatial.emerald else spatial.borderTop
     val containerColor = if (isSelected) {
-        ext.skyBlue.copy(alpha = if (ext.isDark) 0.16f else 0.10f)
+        spatial.emerald.copy(alpha = if (spatial.isDark) 0.16f else 0.10f)
     } else {
-        ext.cardFace
+        spatial.glassCard
     }
     val shape = RoundedCornerShape(16.dp)
 
@@ -336,21 +340,17 @@ private fun DomainCourseOptionRow(
             .defaultMinSize(minHeight = 68.dp)
             .clip(shape)
             .background(containerColor)
-            .border(width = 2.dp, color = borderColor, shape = shape)
+            .border(width = if (isSelected) 2.dp else 1.dp, color = borderColor, shape = shape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp)
             .testTag("domain_option_${meta.track.name.lowercase()}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(46.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(accent.copy(alpha = 0.20f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(text = meta.flagEmoji, style = MaterialTheme.typography.titleLarge)
-        }
+        PersonaDuoBadge(
+            mentor = meta.leadCharacter,
+            challenger = meta.challengerCharacter,
+            avatarSize = 32.dp,
+        )
 
         Spacer(modifier = Modifier.width(12.dp))
 
@@ -362,61 +362,105 @@ private fun DomainCourseOptionRow(
                 Text(
                     text = meta.track.title,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "· ${meta.leadCharacter.displayName} & ${meta.challengerCharacter.displayName}",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = accent,
+                    color = spatial.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (hasCrown) {
                     Icon(
                         imageVector = Icons.Filled.EmojiEvents,
                         contentDescription = stringResource(R.string.domain_crown_unlocked),
-                        tint = ext.crownGold,
+                        tint = spatial.xpAccent,
                         modifier = Modifier.size(16.dp),
                     )
                 }
             }
             Text(
-                text = meta.unitTitle,
+                text = "${meta.leadCharacter.displayName} & ${meta.challengerCharacter.displayName} \u00b7 ${meta.unitTitle}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = spatial.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LinearProgressIndicator(
-                    progress = { animatedProgress },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(50)),
-                    color = ext.featherGreen,
-                    trackColor = ext.cardLip,
-                )
-                Text(
-                    text = stringResource(
-                        R.string.domain_progress_format,
-                        completedCount,
-                        AppConfig.LESSONS_PER_DOMAIN,
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (isEnrolled) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LinearProgressIndicator(
+                        progress = { animatedProgress },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(7.dp)
+                            .clip(RoundedCornerShape(50)),
+                        color = spatial.emerald,
+                        trackColor = spatial.recessedTrack,
+                    )
+                    Text(
+                        text = "$completedCount/${AppConfig.LESSONS_PER_DOMAIN} \u00b7 $pathXp XP",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = IbmPlexMono,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = spatial.textSecondary,
+                        maxLines = 1,
+                    )
+                }
             }
         }
 
-        if (isSelected) {
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.Filled.CheckCircle,
-                contentDescription = null,
-                tint = ext.skyBlue,
-                modifier = Modifier.size(22.dp),
-            )
+        Spacer(modifier = Modifier.width(10.dp))
+
+        when {
+            isSelected -> {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(spatial.emerald.copy(alpha = 0.16f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = "Active",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = spatial.emerald,
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            isEnrolled -> {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(spatial.elevatedSurface)
+                        .border(1.dp, spatial.emerald.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = "Switch",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = spatial.emerald,
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            else -> {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(spatial.emerald)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = "Enroll",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = spatial.onEmerald,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

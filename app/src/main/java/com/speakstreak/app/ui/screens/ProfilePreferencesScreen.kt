@@ -44,6 +44,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
@@ -80,18 +81,20 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.speakstreak.app.config.AppConfig
+import com.speakstreak.app.data.ProgressStore
 import com.speakstreak.app.data.ThemePreference
 import com.speakstreak.app.logging.SpeakStreakLogger
+import com.speakstreak.app.model.CareerTrack
 import com.speakstreak.app.model.OpsTrack
 import com.speakstreak.app.model.SpeakingScreenMode
 import com.speakstreak.app.ui.components.MetricsTrendCard
 import com.speakstreak.app.ui.state.SpeakStreakUiState
 import com.speakstreak.app.ui.theme.BentoMetricTile
+import com.speakstreak.app.ui.theme.IbmPlexMono
 import com.speakstreak.app.ui.theme.SpatialButtonVariant
 import com.speakstreak.app.ui.theme.SpatialGlassCard
 import com.speakstreak.app.ui.theme.SpatialSegmentedToggle
@@ -111,6 +114,7 @@ fun ProfilePreferencesScreen(
         themePreference: ThemePreference,
         isSoundEnabled: Boolean,
     ) -> Unit,
+    onSelectActivePath: (CareerTrack) -> Unit = {},
 ) {
     val spatial = SpeakStreakTheme.spatial
     val focusManager = LocalFocusManager.current
@@ -240,7 +244,7 @@ fun ProfilePreferencesScreen(
                                 Text(
                                     text = initials,
                                     style = MaterialTheme.typography.titleLarge.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = IbmPlexMono,
                                         fontWeight = FontWeight.ExtraBold,
                                     ),
                                     color = spatial.emerald,
@@ -324,7 +328,7 @@ fun ProfilePreferencesScreen(
                                     Text(
                                         text = "${draftOpsTrack.chipTitle} \u00b7 ${uiState.selectedTrack.title}",
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = IbmPlexMono,
                                             fontWeight = FontWeight.Bold,
                                         ),
                                         color = spatial.emerald,
@@ -442,10 +446,10 @@ fun ProfilePreferencesScreen(
                                 modifier = Modifier.weight(1f),
                             )
                             BentoMetricTile(
-                                label = "TOTAL XP",
-                                value = "${uiState.totalXp}",
+                                label = "PATH XP",
+                                value = "${uiState.activePathXp}",
                                 statusColor = spatial.xpAccent,
-                                subLabel = "earned",
+                                subLabel = uiState.selectedTrack.title.lowercase(),
                                 modifier = Modifier.weight(1f),
                             )
                             BentoMetricTile(
@@ -459,7 +463,18 @@ fun ProfilePreferencesScreen(
                     }
                 }
 
-                // Section 2: Speaking Progress & Metrics Graph
+                // Section 2: Enrolled Learning Paths Card (Per-Path XP & Active Switch)
+                item(key = "enrolled_learning_paths_card") {
+                    EnrolledLearningPathsCard(
+                        enrolledPaths = uiState.enrolledPaths,
+                        activePath = uiState.selectedTrack,
+                        xpByPath = uiState.xpByPath,
+                        completedLessonIds = uiState.completedLessonIds,
+                        onSelectPath = onSelectActivePath,
+                    )
+                }
+
+                // Section 3: Speaking Progress & Metrics Graph
                 item(key = "speaking_progress_metrics_graph") {
                     MetricsTrendCard(history = uiState.sessionHistory)
                 }
@@ -598,7 +613,7 @@ fun ProfilePreferencesScreen(
                                         Text(
                                             text = track.name,
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = IbmPlexMono,
                                                 fontWeight = FontWeight.ExtraBold,
                                             ),
                                         )
@@ -676,6 +691,138 @@ fun ProfilePreferencesScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(text = "Save Preferences")
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EnrolledLearningPathsCard(
+    enrolledPaths: Set<CareerTrack>,
+    activePath: CareerTrack,
+    xpByPath: Map<CareerTrack, Int>,
+    completedLessonIds: Set<String>,
+    onSelectPath: (CareerTrack) -> Unit,
+) {
+    val spatial = SpeakStreakTheme.spatial
+    val orderedPaths = remember(enrolledPaths, activePath) {
+        (enrolledPaths + activePath).toList().sortedBy { it != activePath }
+    }
+
+    SpatialGlassCard(
+        contentPadding = PaddingValues(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("enrolled_paths_card"),
+    ) {
+        Text(
+            text = "ENROLLED LEARNING PATHS",
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+            color = spatial.textSecondary,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            orderedPaths.forEach { track ->
+                val isSelected = track == activePath
+                val doneCount = ProgressStore.completedCountForTrack(track, completedLessonIds)
+                val pathXp = xpByPath[track] ?: 0
+                val rowShape = RoundedCornerShape(14.dp)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(rowShape)
+                        .background(
+                            if (isSelected) spatial.emerald.copy(alpha = 0.12f) else spatial.elevatedSurface,
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (isSelected) spatial.emerald.copy(alpha = 0.55f) else spatial.borderBottom,
+                            shape = rowShape,
+                        )
+                        .clickable(role = Role.Button, onClick = { onSelectPath(track) })
+                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                        .testTag("profile_enrolled_path_${track.name.lowercase()}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isSelected) spatial.emerald else spatial.recessedTrack,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = track.title.take(2).uppercase(),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = IbmPlexMono,
+                                fontWeight = FontWeight.ExtraBold,
+                            ),
+                            color = if (isSelected) spatial.onEmerald else spatial.textPrimary,
+                        )
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = track.title,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = spatial.textPrimary,
+                            )
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(spatial.emerald)
+                                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = "Active",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = spatial.onEmerald,
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = "$doneCount/${AppConfig.LESSONS_PER_DOMAIN} lessons \u00b7 ${track.defaultFramework.displayName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = spatial.textSecondary,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(spatial.xpPillBg)
+                            .border(1.dp, spatial.xpAccent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Bolt,
+                            contentDescription = null,
+                            tint = spatial.xpAccent,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = "$pathXp XP",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = IbmPlexMono,
+                                fontWeight = FontWeight.ExtraBold,
+                            ),
+                            color = spatial.xpPillText,
+                        )
                     }
                 }
             }

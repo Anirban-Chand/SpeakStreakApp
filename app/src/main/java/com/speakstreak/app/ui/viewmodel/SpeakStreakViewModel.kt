@@ -96,6 +96,9 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
 
     private val initialTrack: CareerTrack = progressStore.getActiveDomain()
     private val initialCompletedIds: Set<String> = progressStore.getCompletedLessonIds()
+    private val initialXpByPath: Map<CareerTrack, Int> = progressStore.getXpByPath()
+    private val initialEnrolledPaths: Set<CareerTrack> = progressStore.getEnrolledPaths()
+    private val initialCompletedByPath: Map<CareerTrack, Set<Int>> = progressStore.getCompletedLessonsByPath()
     private val initialActiveLesson: Lesson = resolveDefaultActiveLesson(
         track = initialTrack,
         completedIds = initialCompletedIds,
@@ -115,8 +118,11 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             activePrompt = initialActiveLesson.drillPrompt ?: PromptCatalog.getPromptForTrack(initialTrack),
             streakDays = streakStore.getStreakCount(),
             lastCompletedDate = streakStore.getLastCompletedDate(),
-            totalXp = progressStore.getTotalXp(),
+            totalXp = initialXpByPath[initialTrack] ?: 0,
+            xpByPath = initialXpByPath,
+            enrolledPaths = initialEnrolledPaths,
             completedLessonIds = initialCompletedIds,
+            completedLessonsByPath = initialCompletedByPath,
             speakingMode = initialDefaultLandingMode,
             opsState = OpsUiState(selectedOpsTrack = initialDefaultOpsTrack),
             speakerId = initialSpeakerId,
@@ -403,12 +409,16 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         stopCaptureSession(targetState = SpeechCaptureState.READY)
         speechCaptureManager.resetSessionTelemetry()
         progressStore.setActiveDomain(track)
+        val updatedEnrolled = progressStore.getEnrolledPaths()
 
         _uiState.update { current ->
             val nextLesson = resolveDefaultActiveLesson(track, current.completedLessonIds)
             val prompt = nextLesson.drillPrompt ?: PromptCatalog.getPromptForTrack(track)
+            val pathXp = current.xpByPath[track] ?: progressStore.getXpForPath(track)
             current.copy(
                 selectedTrack = track,
+                totalXp = pathXp,
+                enrolledPaths = updatedEnrolled,
                 activeLesson = nextLesson,
                 activePrompt = prompt,
                 selectedOptionId = null,
@@ -418,6 +428,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 skillFeedbackText = "",
                 lastSkillEarnedXp = 0,
                 isSampleSpeechEnabled = false,
+                usedSampleSpeech = false,
                 committedTranscript = "",
                 partialTranscript = "",
                 recoveredDisfluencies = emptyMap(),
@@ -449,11 +460,16 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
         speechCaptureManager.resetSessionTelemetry()
         soundEffectsManager.play(SoundEffect.LESSON_START)
         val resolvedPrompt = lesson.drillPrompt ?: PromptCatalog.getPromptForTrack(lesson.track)
+        progressStore.setActiveDomain(lesson.track)
+        val updatedEnrolled = progressStore.getEnrolledPaths()
 
         _uiState.update { current ->
+            val pathXp = current.xpByPath[lesson.track] ?: progressStore.getXpForPath(lesson.track)
             current.copy(
                 speakingMode = SpeakingScreenMode.PRACTICE,
                 selectedTrack = lesson.track,
+                totalXp = pathXp,
+                enrolledPaths = updatedEnrolled,
                 activeLesson = lesson,
                 activePrompt = resolvedPrompt,
                 selectedOptionId = null,
@@ -470,6 +486,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 partialTranscript = "",
                 recoveredDisfluencies = emptyMap(),
                 isSampleSpeechEnabled = false,
+                usedSampleSpeech = false,
                 measuredLongestPauseMs = null,
                 transcriptErrorMessage = null,
             )
@@ -491,6 +508,10 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 "wasSpeaking" to _uiState.value.isCharacterSpeaking,
             ),
         )
+        if (!_uiState.value.isSoundEnabled) {
+            characterVoicePlayer.stop()
+            return
+        }
         if (_uiState.value.isCharacterSpeaking) {
             characterVoicePlayer.stop()
             return
@@ -570,12 +591,15 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
 
                 if (chosen.isCorrect) {
                     soundEffectsManager.play(SoundEffect.ANSWER_CORRECT)
-                    val progressUpdate = progressStore.recordLessonCompleted(lesson)
+                    val progressUpdate = progressStore.recordLessonCompleted(lesson, isSampleAttempt = false)
                     val streakUpdate = streakStore.recordCompletion()
                     _uiState.update { current ->
                         current.copy(
                             completedLessonIds = progressUpdate.completedLessonIds,
-                            totalXp = progressUpdate.totalXp,
+                            completedLessonsByPath = progressUpdate.completedLessonsByPath,
+                            xpByPath = progressUpdate.xpByPath,
+                            enrolledPaths = progressUpdate.enrolledPaths,
+                            totalXp = progressUpdate.xpByPath[current.selectedTrack] ?: progressUpdate.totalXp,
                             streakDays = streakUpdate.streakDays,
                             lastCompletedDate = streakUpdate.lastCompletedDate,
                             skillCheckSubmitted = true,
@@ -606,12 +630,15 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
 
                 if (isExactMatch) {
                     soundEffectsManager.play(SoundEffect.ANSWER_CORRECT)
-                    val progressUpdate = progressStore.recordLessonCompleted(lesson)
+                    val progressUpdate = progressStore.recordLessonCompleted(lesson, isSampleAttempt = false)
                     val streakUpdate = streakStore.recordCompletion()
                     _uiState.update { current ->
                         current.copy(
                             completedLessonIds = progressUpdate.completedLessonIds,
-                            totalXp = progressUpdate.totalXp,
+                            completedLessonsByPath = progressUpdate.completedLessonsByPath,
+                            xpByPath = progressUpdate.xpByPath,
+                            enrolledPaths = progressUpdate.enrolledPaths,
+                            totalXp = progressUpdate.xpByPath[current.selectedTrack] ?: progressUpdate.totalXp,
                             streakDays = streakUpdate.streakDays,
                             lastCompletedDate = streakUpdate.lastCompletedDate,
                             skillCheckSubmitted = true,
@@ -662,6 +689,8 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 "lessonId" to _uiState.value.activeLesson.id,
             ),
         )
+        coachingJob?.cancel()
+        coachingJob = null
         characterVoicePlayer.stop()
         stopCaptureSession(targetState = SpeechCaptureState.READY)
         speechCaptureManager.resetSessionTelemetry()
@@ -675,8 +704,10 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 partialTranscript = "",
                 recoveredDisfluencies = emptyMap(),
                 isSampleSpeechEnabled = false,
+                usedSampleSpeech = false,
                 measuredLongestPauseMs = null,
                 transcriptErrorMessage = null,
+                coachingState = CoachingUiState.Idle,
             )
         }
     }
@@ -761,6 +792,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 partialTranscript = "",
                 recoveredDisfluencies = resetRecovered,
                 isSampleSpeechEnabled = false,
+                usedSampleSpeech = false,
                 measuredLongestPauseMs = resetPause,
                 transcriptErrorMessage = null,
                 isRecording = true,
@@ -861,6 +893,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                 val sampleRemaining = (AppConfig.DRILL_DURATION_SECONDS - sampleDuration).coerceAtLeast(0)
                 current.copy(
                     isSampleSpeechEnabled = true,
+                    usedSampleSpeech = true,
                     committedTranscript = current.activePrompt.sampleTranscript,
                     partialTranscript = "",
                     recoveredDisfluencies = emptyMap(),
@@ -873,6 +906,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             } else {
                 current.copy(
                     isSampleSpeechEnabled = false,
+                    usedSampleSpeech = false,
                     committedTranscript = "",
                     partialTranscript = "",
                     recoveredDisfluencies = emptyMap(),
@@ -945,11 +979,13 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             extraDetectedFillers = effectiveRecoveredFillers,
         )
 
+        val usedSample = snapshot.usedSampleSpeech || snapshot.isSampleSpeechEnabled
         launchCoachingEvaluation(
             lesson = snapshot.activeLesson,
             drillPrompt = snapshot.activePrompt,
             transcript = finalTranscript,
             telemetry = telemetry,
+            isSampleAttempt = usedSample,
         )
         return true
     }
@@ -1297,23 +1333,20 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
             drillPrompt = errorState.drillPrompt,
             transcript = errorState.originalTranscript,
             telemetry = errorState.telemetry,
+            isSampleAttempt = errorState.isSamplePreview,
         )
     }
 
     /**
-     * Launches the asynchronous Firebase AI Logic call with timeout, cancellation preservation,
-     * XP + Unit Crown persistence in ProgressStore, and calendar-day StreakStore.recordCompletion().
-     *
-     * @param lesson Active Lesson (Voice Drill or Boss Roleplay).
-     * @param drillPrompt Active DrillPrompt specifying scenario and framework.
-     * @param transcript User's verbatim spoken or edited transcript.
-     * @param telemetry Verified local SpeechTelemetry snapshot.
+     * Launches coaching evaluation with timeout, cancellation preservation,
+     * per-path XP + progression persistence (0 XP when `isSampleAttempt == true`).
      */
     private fun launchCoachingEvaluation(
         lesson: Lesson,
         drillPrompt: DrillPrompt,
         transcript: String,
         telemetry: SpeechTelemetry,
+        isSampleAttempt: Boolean,
     ) {
         coachingJob?.cancel()
         coachingJob = viewModelScope.launch {
@@ -1325,6 +1358,7 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                         drillPrompt = drillPrompt,
                         originalTranscript = transcript,
                         telemetry = telemetry,
+                        isSamplePreview = isSampleAttempt,
                     ),
                 )
             }
@@ -1334,25 +1368,39 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                     transcript = transcript,
                     telemetry = telemetry,
                 )
-                val progressUpdate = progressStore.recordLessonCompleted(lesson)
-                val streakUpdate = streakStore.recordCompletion()
-                val updatedHistory = progressStore.recordSessionMetric(
-                    SessionMetricPoint(
-                        timestampMs = System.currentTimeMillis(),
-                        track = drillPrompt.track.name,
-                        wpm = telemetry.wordsPerMinute,
-                        fillerCount = telemetry.fillerCount,
-                        longestPauseSeconds = telemetry.longestPauseSeconds,
-                        clarityScore = coachingResult.clarityScore,
-                    ),
+                val progressUpdate = progressStore.recordLessonCompleted(
+                    lesson = lesson,
+                    isSampleAttempt = isSampleAttempt,
                 )
+                val streakUpdate = if (isSampleAttempt) {
+                    null
+                } else {
+                    streakStore.recordCompletion()
+                }
+                val updatedHistory = if (isSampleAttempt) {
+                    _uiState.value.sessionHistory
+                } else {
+                    progressStore.recordSessionMetric(
+                        SessionMetricPoint(
+                            timestampMs = System.currentTimeMillis(),
+                            track = drillPrompt.track.name,
+                            wpm = telemetry.wordsPerMinute,
+                            fillerCount = telemetry.fillerCount,
+                            longestPauseSeconds = telemetry.longestPauseSeconds,
+                            clarityScore = coachingResult.clarityScore,
+                        ),
+                    )
+                }
                 soundEffectsManager.play(SoundEffect.LESSON_COMPLETE)
                 _uiState.update { current ->
                     current.copy(
                         completedLessonIds = progressUpdate.completedLessonIds,
-                        totalXp = progressUpdate.totalXp,
-                        streakDays = streakUpdate.streakDays,
-                        lastCompletedDate = streakUpdate.lastCompletedDate,
+                        completedLessonsByPath = progressUpdate.completedLessonsByPath,
+                        xpByPath = progressUpdate.xpByPath,
+                        enrolledPaths = progressUpdate.enrolledPaths,
+                        totalXp = progressUpdate.xpByPath[current.selectedTrack] ?: current.totalXp,
+                        streakDays = streakUpdate?.streakDays ?: current.streakDays,
+                        lastCompletedDate = streakUpdate?.lastCompletedDate ?: current.lastCompletedDate,
                         sessionHistory = updatedHistory,
                         coachingState = CoachingUiState.Success(
                             lesson = lesson,
@@ -1362,7 +1410,8 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                             result = coachingResult,
                             xpEarned = progressUpdate.xpEarnedThisRep,
                             unlockedCrownNow = progressUpdate.unlockedCrownNow,
-                            streakIncrementedThisDrill = streakUpdate.incrementedToday,
+                            streakIncrementedThisDrill = streakUpdate?.incrementedToday ?: false,
+                            isSamplePreview = isSampleAttempt,
                         ),
                     )
                 }
@@ -1380,7 +1429,8 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                             drillPrompt = drillPrompt,
                             originalTranscript = transcript,
                             telemetry = telemetry,
-                            message = "Gemini coaching timed out after 60 seconds. Check your network and tap RETRY COACHING.",
+                            message = "Coaching evaluation timed out after 60 seconds. Check your network and tap RETRY COACHING.",
+                            isSamplePreview = isSampleAttempt,
                         ),
                     )
                 }
@@ -1401,7 +1451,8 @@ class SpeakStreakViewModel(application: Application) : AndroidViewModel(applicat
                             originalTranscript = transcript,
                             telemetry = telemetry,
                             message = e.localizedMessage?.takeIf { it.isNotBlank() }
-                                ?: "Unable to reach Gemini coaching right now. Please tap RETRY COACHING.",
+                                ?: "Unable to reach coaching service right now. Please tap RETRY COACHING.",
+                            isSamplePreview = isSampleAttempt,
                         ),
                     )
                 }

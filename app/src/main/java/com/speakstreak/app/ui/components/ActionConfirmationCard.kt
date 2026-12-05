@@ -41,11 +41,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.speakstreak.app.model.OpsProposalResult
+import com.speakstreak.app.ui.theme.IbmPlexMono
 import com.speakstreak.app.ui.theme.SpatialButtonVariant
 import com.speakstreak.app.ui.theme.SpatialGlassCard
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
@@ -144,7 +144,7 @@ fun ActionConfirmationCard(
                     Text(
                         text = "YOU SAID",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = IbmPlexMono,
                             fontWeight = FontWeight.Bold,
                         ),
                         color = spatial.textSecondary,
@@ -180,7 +180,7 @@ fun ActionConfirmationCard(
                         Text(
                             text = "ADK HUMAN GATE",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = IbmPlexMono,
                                 fontWeight = FontWeight.ExtraBold,
                             ),
                             color = spatial.textSecondary,
@@ -189,7 +189,7 @@ fun ActionConfirmationCard(
                     Text(
                         text = proposal.toolName,
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = IbmPlexMono,
                             fontWeight = FontWeight.ExtraBold,
                         ),
                         color = spatial.textPrimary,
@@ -208,7 +208,7 @@ fun ActionConfirmationCard(
                     Text(
                         text = riskUpper,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = IbmPlexMono,
                             fontWeight = FontWeight.ExtraBold,
                         ),
                         color = riskPillTextColor,
@@ -259,14 +259,10 @@ fun ActionConfirmationCard(
                             onValueChange = { updated -> editableValues[key] = updated },
                             enabled = !isExecuting,
                             singleLine = true,
-                            textStyle = if (isIdOrNumeric) {
-                                MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            } else {
-                                MaterialTheme.typography.bodyMedium
-                            },
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = IbmPlexMono,
+                                fontWeight = if (isIdOrNumeric) FontWeight.Bold else FontWeight.Medium,
+                            ),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = if (isNumericField) KeyboardType.Number else KeyboardType.Text,
                             ),
@@ -304,7 +300,7 @@ fun ActionConfirmationCard(
                     Text(
                         text = "Editable",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = IbmPlexMono,
                             fontWeight = FontWeight.Bold,
                         ),
                         color = spatial.emerald,

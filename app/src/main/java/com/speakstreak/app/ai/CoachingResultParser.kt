@@ -56,7 +56,7 @@ object CoachingResultParser {
         )
 
         if (rawJson.isBlank()) {
-            throw IllegalStateException("Gemini returned an empty coaching payload.")
+            throw IllegalStateException("Coaching returned an empty payload.")
         }
 
         val json = JSONObject(rawJson)

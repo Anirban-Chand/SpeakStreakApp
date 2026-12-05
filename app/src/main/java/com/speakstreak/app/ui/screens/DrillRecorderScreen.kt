@@ -52,12 +52,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,6 +74,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,12 +82,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -93,6 +98,7 @@ import androidx.core.content.ContextCompat
 import com.example.R
 import com.speakstreak.app.config.AppConfig
 import com.speakstreak.app.logging.SpeakStreakLogger
+import com.speakstreak.app.model.CoachCharacter
 import com.speakstreak.app.model.Lesson
 import com.speakstreak.app.model.LessonType
 import com.speakstreak.app.model.OpsExampleUtterance
@@ -101,14 +107,17 @@ import com.speakstreak.app.model.SpeakingScreenMode
 import com.speakstreak.app.ui.components.ActionConfirmationCard
 import com.speakstreak.app.ui.components.ActionNoActionCard
 import com.speakstreak.app.ui.components.ActionReceiptCard
+import com.speakstreak.app.ui.components.PersonaPortraitCircle
 import com.speakstreak.app.ui.components.PersonaStageCard
 import com.speakstreak.app.ui.components.TactileVoiceOrbCard
 import com.speakstreak.app.ui.state.SpeakStreakUiState
+import com.speakstreak.app.ui.theme.IbmPlexMono
 import com.speakstreak.app.ui.theme.SpatialButtonVariant
 import com.speakstreak.app.ui.theme.SpatialGlassCard
 import com.speakstreak.app.ui.theme.SpatialSegmentedToggle
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 import com.speakstreak.app.ui.theme.Tactile3DButton
+import java.util.Locale
 
 /**
  * Renders the 60-second Voice Drill (Lesson 3) or Boss Roleplay (Lesson 4) screen with live
@@ -142,6 +151,7 @@ fun DrillRecorderScreen(
     onApproveOpsAction: (Map<String, String>, String) -> Unit = { _, _ -> },
     onRejectOpsAction: () -> Unit = {},
     onResetOpsDispatch: () -> Unit = {},
+    onStopCharacterVoice: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val spatial = SpeakStreakTheme.spatial
@@ -160,6 +170,12 @@ fun DrillRecorderScreen(
                 "isBossRoleplay" to isBossRoleplay,
             ),
         )
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            onStopCharacterVoice()
+        }
     }
 
     val audioPermissionLauncher = rememberLauncherForActivityResult(
@@ -243,25 +259,35 @@ fun DrillRecorderScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (!isActionOps) {
-                    // 3D Persona Command Stage + Scenario Prompt + en-IN Voice Replay
-                    PersonaStageCard(
-                        character = lesson.character,
-                        roleLabel = lesson.characterRoleLabel,
-                        dialogueText = uiState.activePrompt.scenarioText,
-                        isSpeakingTts = uiState.isCharacterSpeaking,
-                        headlineBadge = if (isBossRoleplay) {
-                            stringResource(
-                                R.string.recorder_title_boss_format,
-                                uiState.selectedTrack.title,
+                    if (isBossRoleplay) {
+                        // Lesson 4 Final BOSS: Dark-matted Challenger Stage + High-Stakes Challenge
+                        PersonaStageCard(
+                            character = lesson.character,
+                            roleLabel = lesson.characterRoleLabel,
+                            dialogueText = uiState.activePrompt.scenarioText,
+                            isSpeakingTts = uiState.isCharacterSpeaking,
+                            headlineBadge = "FINAL BOSS \u00b7 ${lesson.character.displayName.uppercase(Locale.ROOT)}",
+                            onToggleSpeak = if (uiState.isSoundEnabled) onToggleCharacterVoice else null,
+                        )
+                        if (!uiState.isSoundEnabled) {
+                            Text(
+                                text = "Character audio muted in Profile Preferences",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = spatial.textSecondary,
+                                modifier = Modifier.padding(horizontal = 4.dp),
                             )
-                        } else {
-                            stringResource(
-                                R.string.recorder_title_voice_format,
-                                uiState.selectedTrack.title,
-                            )
-                        },
-                        onToggleSpeak = onToggleCharacterVoice,
-                    )
+                        }
+                    } else {
+                        // Lesson 3 Voice Drill: Mentor 3D Portrait + Problem Statement + Listen CTA
+                        VoiceDrillMentorPromptCard(
+                            character = lesson.character,
+                            roleLabel = lesson.characterRoleLabel,
+                            scenarioText = uiState.activePrompt.scenarioText,
+                            isSpeaking = uiState.isCharacterSpeaking,
+                            isSoundEnabled = uiState.isSoundEnabled,
+                            onToggleListen = onToggleCharacterVoice,
+                        )
+                    }
 
                     // Sculpted 3D Voice Capture Orb + Frosted Live Caption Strip + Sample Pill
                     TactileVoiceOrbCard(
@@ -273,7 +299,10 @@ fun DrillRecorderScreen(
                         liveTranscript = uiState.displayTranscript,
                         isSampleLoaded = uiState.isSampleSpeechEnabled,
                         samplePillLabel = stringResource(R.string.sample_toggle_title),
-                        onToggleMic = handleMicToggle,
+                        onToggleMic = {
+                            onStopCharacterVoice()
+                            handleMicToggle()
+                        },
                         onTriggerSample = { onToggleSampleSpeech(!uiState.isSampleSpeechEnabled) },
                     )
 
@@ -467,7 +496,7 @@ private fun RecorderLessonTopBar(
                     Text(
                         text = "Native OS STT",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = IbmPlexMono,
                             fontWeight = FontWeight.Bold,
                         ),
                         color = spatial.emerald,
@@ -550,7 +579,7 @@ private fun TranscriptEditorCard(
                     Text(
                         text = stringResource(R.string.word_count_format, wordCount),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = IbmPlexMono,
                             fontFeatureSettings = "tnum",
                         ),
                         color = spatial.textSecondary,
@@ -567,7 +596,7 @@ private fun TranscriptEditorCard(
                     Text(
                         text = stringResource(R.string.live_fillers_badge_format, fillerCount),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = IbmPlexMono,
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum",
                         ),
@@ -924,6 +953,125 @@ private fun ActionOpsBottomProposeBar(
                     letterSpacing = 0.6.sp,
                 )
             }
+        }
+    }
+}
+
+/**
+ * Lesson 3 Voice Drill Mentor card showing 3D portrait, Problem Statement, and Listen to prompt CTA.
+ */
+@Composable
+private fun VoiceDrillMentorPromptCard(
+    character: CoachCharacter,
+    roleLabel: String,
+    scenarioText: String,
+    isSpeaking: Boolean,
+    isSoundEnabled: Boolean,
+    onToggleListen: () -> Unit,
+) {
+    val spatial = SpeakStreakTheme.spatial
+    val haptic = LocalHapticFeedback.current
+
+    SpatialGlassCard(
+        contentPadding = PaddingValues(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("voice_drill_mentor_card"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PersonaPortraitCircle(
+                character = character,
+                size = 56.dp,
+                borderWidth = 2.dp,
+                borderColor = if (isSpeaking) spatial.emeraldHighlight else spatial.emerald,
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = "VOICE DRILL \u00b7 AUDIO PROMPT",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = IbmPlexMono,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    color = spatial.emerald,
+                )
+                Text(
+                    text = character.displayName,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = spatial.textPrimary,
+                )
+                Text(
+                    text = roleLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = spatial.textSecondary,
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (isSpeaking) spatial.emerald else spatial.elevatedSurface)
+                    .border(
+                        width = 1.dp,
+                        color = if (isSoundEnabled) spatial.emerald else spatial.borderTop,
+                        shape = RoundedCornerShape(999.dp),
+                    )
+                    .clickable(enabled = isSoundEnabled, role = Role.Button) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onToggleListen()
+                    }
+                    .alpha(if (isSoundEnabled) 1f else 0.55f)
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                    .testTag("listen_to_prompt_button"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = if (isSpeaking) Icons.Filled.Stop else Icons.AutoMirrored.Filled.VolumeUp,
+                    contentDescription = if (isSpeaking) "Stop audio" else "Listen to prompt",
+                    tint = if (isSpeaking) spatial.onEmerald else spatial.emerald,
+                    modifier = Modifier.size(15.dp),
+                )
+                Text(
+                    text = if (isSpeaking) "Stop" else "Listen to prompt",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = if (isSpeaking) spatial.onEmerald else spatial.emerald,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(spatial.elevatedSurface)
+                .border(1.dp, spatial.borderTop, RoundedCornerShape(12.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Text(
+                text = scenarioText,
+                style = MaterialTheme.typography.bodyLarge,
+                color = spatial.textPrimary,
+            )
+        }
+
+        if (!isSoundEnabled) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Character audio muted in Profile Preferences",
+                style = MaterialTheme.typography.labelSmall,
+                color = spatial.textSecondary,
+            )
         }
     }
 }

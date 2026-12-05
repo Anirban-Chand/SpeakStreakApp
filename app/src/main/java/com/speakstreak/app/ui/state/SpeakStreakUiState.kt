@@ -77,7 +77,10 @@ data class SpeakStreakUiState(
     val streakDays: Int = 0,
     val lastCompletedDate: String? = null,
     val totalXp: Int = 0,
+    val xpByPath: Map<CareerTrack, Int> = emptyMap(),
+    val enrolledPaths: Set<CareerTrack> = setOf(selectedTrack),
     val completedLessonIds: Set<String> = emptySet(),
+    val completedLessonsByPath: Map<CareerTrack, Set<Int>> = emptyMap(),
     val isCharacterSpeaking: Boolean = false,
     val selectedOptionId: String? = null,
     val struckChipIndices: Set<Int> = emptySet(),
@@ -94,6 +97,7 @@ data class SpeakStreakUiState(
     val partialTranscript: String = "",
     val recoveredDisfluencies: Map<String, Int> = emptyMap(),
     val isSampleSpeechEnabled: Boolean = false,
+    val usedSampleSpeech: Boolean = false,
     val measuredLongestPauseMs: Long? = null,
     val transcriptErrorMessage: String? = null,
     val coachingState: CoachingUiState = CoachingUiState.Idle,
@@ -105,6 +109,10 @@ data class SpeakStreakUiState(
     val themePreference: ThemePreference = ThemePreference.LIGHT,
     val sessionHistory: List<SessionMetricPoint> = emptyList(),
 ) {
+    /** Active learning path XP displayed in Top App Bar and Profile summary. */
+    val activePathXp: Int
+        get() = xpByPath[selectedTrack] ?: totalXp
+
     /** Full transcript displayed in the editor, joining committed text with active partial speech. */
     val displayTranscript: String
         get() = when {
@@ -156,10 +164,11 @@ sealed interface CoachingUiState {
         val drillPrompt: DrillPrompt,
         val originalTranscript: String,
         val telemetry: SpeechTelemetry,
+        val isSamplePreview: Boolean = false,
     ) : CoachingUiState
 
     /**
-     * Completed coaching state combining local SpeechTelemetry, Gemini 4 CoachingResult, XP reward,
+     * Completed coaching state combining local SpeechTelemetry, CoachingResult, XP reward,
      * character reaction context, and Unit Crown celebration status.
      */
     data class Success(
@@ -171,10 +180,11 @@ sealed interface CoachingUiState {
         val xpEarned: Int,
         val unlockedCrownNow: Boolean,
         val streakIncrementedThisDrill: Boolean,
+        val isSamplePreview: Boolean = false,
     ) : CoachingUiState
 
     /**
-     * Transparent error state surfaced when Gemini inference fails or times out, with retry support.
+     * Transparent error state surfaced when coaching fails or times out, with retry support.
      */
     data class Error(
         val lesson: Lesson,
@@ -182,5 +192,6 @@ sealed interface CoachingUiState {
         val originalTranscript: String,
         val telemetry: SpeechTelemetry,
         val message: String,
+        val isSamplePreview: Boolean = false,
     ) : CoachingUiState
 }

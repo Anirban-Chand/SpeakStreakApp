@@ -1,21 +1,43 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# SpeakStreak Release R8 / ProGuard Hardening Rules
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep all model data classes, sealed interfaces, and enums used for JSON parsing,
+# Action Ops request/response mapping, Practice coaching debriefs, and persistence.
+-keep class com.speakstreak.app.model.** { *; }
+-keepclassmembers enum com.speakstreak.app.model.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Keep persisted preference enums and centralized configuration constants
+-keep class com.speakstreak.app.data.ThemePreference { *; }
+-keepclassmembers enum com.speakstreak.app.data.ThemePreference {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keep class com.speakstreak.app.config.AppConfig { *; }
+-keep class com.speakstreak.app.ui.screens.PracticePathView { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep org.json JSONObject / JSONArray lookups and Coaching / Ops clients intact
+-keep class org.json.** { *; }
+-keepclassmembers class com.speakstreak.app.ai.** { *; }
+-keepclassmembers class com.speakstreak.app.data.ProgressStore { *; }
+
+# Keep Kotlin serialization / reflection metadata for Compose & Firebase AI Logic
+-keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
+-keepclassmembers class * {
+    @kotlinx.serialization.* <fields>;
+}
+
+# Preserve Android R.raw, R.drawable, and R.string classes referenced via getIdentifier()
+-keepclassmembers class com.example.R$raw {
+    public static <fields>;
+}
+-keepclassmembers class com.example.R$drawable {
+    public static <fields>;
+}
+-keepclassmembers class com.example.R$string {
+    public static <fields>;
+}
+-keepclassmembers class com.example.R$font {
+    public static <fields>;
+}

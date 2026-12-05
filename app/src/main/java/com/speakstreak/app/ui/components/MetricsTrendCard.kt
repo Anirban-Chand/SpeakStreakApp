@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.speakstreak.app.model.SessionMetricPoint
+import com.speakstreak.app.ui.theme.IbmPlexMono
 import com.speakstreak.app.ui.theme.SpatialGlassCard
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
 import java.util.Locale
@@ -209,17 +210,26 @@ fun MetricsTrendCard(
             ) {
                 Text(
                     text = formatAxisTick(selectedMetric, axisMax),
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = IbmPlexMono,
+                        fontFeatureSettings = "tnum",
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = formatAxisTick(selectedMetric, (axisMin + axisMax) / 2f),
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = IbmPlexMono,
+                        fontFeatureSettings = "tnum",
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = formatAxisTick(selectedMetric, axisMin),
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = IbmPlexMono,
+                        fontFeatureSettings = "tnum",
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -347,7 +357,7 @@ fun MetricsTrendCard(
         ) {
             Text(
                 text = "Rep 1",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = IbmPlexMono),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (selectedMetric == TrendMetric.WPM) {
@@ -359,7 +369,7 @@ fun MetricsTrendCard(
             }
             Text(
                 text = "Rep ${recentPoints.size}",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = IbmPlexMono),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -429,6 +439,7 @@ private fun DeltaPill(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = IbmPlexMono,
                 fontWeight = FontWeight.ExtraBold,
                 fontFeatureSettings = "tnum",
             ),

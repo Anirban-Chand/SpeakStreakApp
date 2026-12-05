@@ -146,7 +146,6 @@ fun SpeakStreakNavHost(
                         -> navController.navigate(ROUTE_DRILL_RECORDER)
                     }
                 },
-                onSpeakPepTalk = viewModel::toggleCharacterVoice,
                 onOpenActionOps = {
                     SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.openActionOps")
                     viewModel.openActionOpsMode()
@@ -156,15 +155,6 @@ fun SpeakStreakNavHost(
                     SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.openProfilePreferences")
                     navController.navigate(ROUTE_PROFILE_PREFERENCES) {
                         launchSingleTop = true
-                    }
-                },
-                onStartRecording = viewModel::startRecording,
-                onStopRecording = viewModel::stopRecording,
-                onPermissionDenied = viewModel::onRecordAudioPermissionDenied,
-                onToggleSampleSpeech = viewModel::toggleSampleSpeech,
-                onGetCoaching = {
-                    if (viewModel.requestGeminiCoaching()) {
-                        navController.navigate(ROUTE_COACHING_RESULT)
                     }
                 },
             )
@@ -178,6 +168,7 @@ fun SpeakStreakNavHost(
                     navController.popBackStack()
                 },
                 onSavePreferences = viewModel::saveProfileSettings,
+                onSelectActivePath = viewModel::selectTrack,
             )
         }
 
@@ -224,6 +215,7 @@ fun SpeakStreakNavHost(
                         character = uiState.activeLesson.character,
                     )
                 },
+                onStopCharacterVoice = viewModel::stopCharacterVoice,
                 onStartRecording = viewModel::startRecording,
                 onStopRecording = viewModel::stopRecording,
                 onPermissionDenied = viewModel::onRecordAudioPermissionDenied,
@@ -282,7 +274,13 @@ fun SpeakStreakNavHost(
                     SpeakStreakLogger.logFunctionCall(fn = "SpeakStreakNavHost.retryDrill")
                     viewModel.stopCharacterVoice()
                     viewModel.prepareFreshDrill()
-                    navController.popBackStack(ROUTE_DRILL_RECORDER, inclusive = false)
+                    val popped = navController.popBackStack(ROUTE_DRILL_RECORDER, inclusive = false)
+                    if (!popped) {
+                        navController.navigate(ROUTE_DRILL_RECORDER) {
+                            popUpTo(ROUTE_COACHING_RESULT) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
                 },
                 onRetryCoaching = viewModel::retryLastCoachingRequest,
                 onSpeakReaction = viewModel::toggleCharacterVoice,

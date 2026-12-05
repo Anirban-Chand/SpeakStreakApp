@@ -384,6 +384,18 @@ object AppConfig {
     /** SharedPreferences file name storing completed lessons, XP, active domain, and theme mode. */
     const val PROGRESS_PREFS_NAME: String = "speakstreak_duo_progress_prefs"
 
+    /** Judge demo switch: when true, all lessons 1..4 in every path are immediately unlocked. */
+    const val UNLOCK_ALL_LESSONS_FOR_DEMO: Boolean = true
+
+    /** SharedPreferences key storing per-path XP JSON map (`Map<CareerTrack, Int>`). */
+    const val PREF_KEY_XP_BY_PATH: String = "xp_by_path_json"
+
+    /** SharedPreferences key storing enrolled CareerTrack names (`Set<String>`). */
+    const val PREF_KEY_ENROLLED_PATHS: String = "enrolled_paths"
+
+    /** SharedPreferences key storing completed 0-based lesson indices per path JSON map. */
+    const val PREF_KEY_COMPLETED_LESSONS_BY_PATH: String = "completed_lessons_by_path_json"
+
     /** SharedPreferences key storing the string set of completed lesson IDs. */
     const val PREF_KEY_COMPLETED_LESSONS: String = "completed_lesson_ids"
 

@@ -63,7 +63,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,6 +97,7 @@ import com.speakstreak.app.model.SpeechTelemetry
 import com.speakstreak.app.ui.components.PersonaStageCard
 import com.speakstreak.app.ui.state.CoachingUiState
 import com.speakstreak.app.ui.theme.BentoMetricTile
+import com.speakstreak.app.ui.theme.IbmPlexMono
 import com.speakstreak.app.ui.theme.SpatialButtonVariant
 import com.speakstreak.app.ui.theme.SpatialGlassCard
 import com.speakstreak.app.ui.theme.SpeakStreakTheme
@@ -355,12 +355,13 @@ private fun CoachingSuccessContent(
     val character = state.lesson.character
     val reaction = character.reactionForScore(state.result.clarityScore)
 
-    // 1. Rep Summary Header Row + Warm Marigold +XP Pill
+    // 1. Rep Summary Header Row + Warm Marigold +XP Pill (or 0 XP Sample Preview Pill)
     DebriefSummaryHeaderRow(
         lessonTitle = state.lesson.title,
         frameworkName = state.result.frameworkName,
         xpEarned = state.xpEarned,
         unlockedCrown = state.unlockedCrownNow || state.lesson.awardsCrown,
+        isSamplePreview = state.isSamplePreview,
     )
 
     // 2. Hero 3D Persona Command Stage + en-IN Voice Reaction
@@ -417,6 +418,7 @@ private fun DebriefSummaryHeaderRow(
     frameworkName: String,
     xpEarned: Int,
     unlockedCrown: Boolean,
+    isSamplePreview: Boolean = false,
 ) {
     val spatial = SpeakStreakTheme.spatial
 
@@ -430,7 +432,7 @@ private fun DebriefSummaryHeaderRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (unlockedCrown) "Unit Mastery Complete" else "Rep Summary",
+                    text = if (unlockedCrown && !isSamplePreview) "Unit Mastery Complete" else "Rep Summary",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                     color = spatial.textPrimary,
                 )
@@ -441,28 +443,52 @@ private fun DebriefSummaryHeaderRow(
                 )
             }
 
-            Spacer(modifier = Modifier.width(10.dp))
+            if (!isSamplePreview) {
+                Spacer(modifier = Modifier.width(10.dp))
 
-            Row(
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(spatial.xpPillBg)
+                        .border(1.dp, spatial.xpAccent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = if (unlockedCrown) Icons.Filled.EmojiEvents else Icons.Filled.Bolt,
+                        contentDescription = null,
+                        tint = spatial.xpAccent,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "+$xpEarned XP",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = IbmPlexMono,
+                            fontWeight = FontWeight.ExtraBold,
+                        ),
+                        color = spatial.xpPillText,
+                    )
+                }
+            }
+        }
+
+        if (isSamplePreview) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
                     .background(spatial.xpPillBg)
-                    .border(1.dp, spatial.xpAccent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    .border(1.dp, spatial.xpAccent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .testTag("debrief_sample_zero_xp_pill"),
             ) {
-                Icon(
-                    imageVector = if (unlockedCrown) Icons.Filled.EmojiEvents else Icons.Filled.Bolt,
-                    contentDescription = null,
-                    tint = spatial.xpAccent,
-                    modifier = Modifier.size(16.dp),
-                )
                 Text(
-                    text = "+$xpEarned XP",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.ExtraBold,
+                    text = "0 XP \u00b7 Sample preview \u2014 record your own voice to earn XP",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = IbmPlexMono,
+                        fontWeight = FontWeight.Bold,
                     ),
                     color = spatial.xpPillText,
                 )
@@ -520,7 +546,7 @@ private fun ClarityScoreHeroCard(result: CoachingResult) {
                     Text(
                         text = result.clarityScore.toString(),
                         style = MaterialTheme.typography.headlineMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = IbmPlexMono,
                             fontWeight = FontWeight.ExtraBold,
                             fontFeatureSettings = "tnum",
                         ),
@@ -718,7 +744,7 @@ private fun TelemetryBadgesSection(
                         Text(
                             text = stringResource(R.string.filler_breakdown_chip_format, word, count),
                             style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = IbmPlexMono,
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = spatial.riskHigh,
@@ -924,7 +950,7 @@ private fun VocabularyUpgradesCard(upgrades: List<ExecutiveVocabUpgrade>) {
                 Text(
                     text = "${upgrades.size} Upgrades",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = IbmPlexMono,
                         fontWeight = FontWeight.ExtraBold,
                     ),
                     color = spatial.emerald,
@@ -992,7 +1018,7 @@ private fun VocabularyUpgradesCard(upgrades: List<ExecutiveVocabUpgrade>) {
                         Text(
                             text = upgrade.domainContext.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = IbmPlexMono,
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = spatial.textSecondary,
@@ -1169,7 +1195,7 @@ private fun FrameworkBreakdownSection(
                         Text(
                             text = step.badge,
                             style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = IbmPlexMono,
                                 fontWeight = FontWeight.ExtraBold,
                             ),
                             color = spatial.emerald,

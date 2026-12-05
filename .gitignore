@@ -24,6 +24,12 @@ gradlew.bat
 
 # Local Firebase, signing, and IDE files
 app/google-services.json
+*.jks
+*.keystore
+*service*account*.json
+service_account*.json
+*.apk
+*.aab
 debug.keystore
 .idea/
 gradle/gradle-daemon-jvm.properties
