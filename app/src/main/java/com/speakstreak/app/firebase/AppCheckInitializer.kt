@@ -17,8 +17,8 @@
  *      devices (e.g., Samsung Galaxy S24 Ultra) and logs redacted attestation status via
  *      SpeakStreakLogger without ever printing raw token or secret values.
  * 2. Release Builds (!BuildConfig.DEBUG):
- *    - Safely resolves recaptcha_site_key via resources.getIdentifier() and installs
- *      RecaptchaAppCheckProviderFactory via Firebase.appCheck.installAppCheckProviderFactory(...).
+ *    - Installs PlayIntegrityAppCheckProviderFactory.getInstance() via
+ *      Firebase.appCheck.installAppCheckProviderFactory(...).
  *
  * Primary Use Cases:
  * 1. Zero-Key Gemini 4 Attestation: Authorizes Firebase.ai(backend = GenerativeBackend.googleAI())
@@ -37,7 +37,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.appCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
-import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.initialize
 import com.speakstreak.app.logging.SpeakStreakLogger
 
@@ -47,7 +47,6 @@ private const val TAG = "AppCheckInit"
 private const val DEBUG_TOKEN_EXTRA = "FIREBASE_APPCHECK_DEBUG_TOKEN"
 private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store."
 private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
-private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
 @Volatile
 private var isAppCheckConfigured: Boolean = false
@@ -60,7 +59,7 @@ private var isAppCheckConfigured: Boolean = false
  * @param context Activity context used for Firebase initialization and SharedPreferences/resource lookup.
  * @param intent Activity launch intent optionally carrying FIREBASE_APPCHECK_DEBUG_TOKEN at runtime.
  */
-@SuppressLint("ApplySharedPref", "DiscouragedApi")
+@SuppressLint("ApplySharedPref")
 fun configureAppCheck(context: Context, intent: Intent?) {
     SpeakStreakLogger.logFunctionCall(
         fn = "configureAppCheck",
@@ -121,27 +120,13 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                     )
                 }
         } else {
-            val resId = context.resources.getIdentifier(
-                RECAPTCHA_SITE_KEY_RES,
-                "string",
-                context.packageName,
+            Firebase.appCheck.installAppCheckProviderFactory(
+                PlayIntegrityAppCheckProviderFactory.getInstance(),
             )
-            if (resId != 0) {
-                val siteKey = context.getString(resId)
-                if (siteKey.isNotBlank()) {
-                    Firebase.appCheck.installAppCheckProviderFactory(
-                        RecaptchaAppCheckProviderFactory.getInstance(siteKey),
-                    )
-                    SpeakStreakLogger.logFunctionCall(
-                        fn = "configureAppCheck.releaseProviderInstalled",
-                        params = mapOf("provider" to "RecaptchaAppCheckProviderFactory"),
-                    )
-                } else {
-                    Log.e(TAG, "recaptcha_site_key resource string is blank.")
-                }
-            } else {
-                Log.e(TAG, "recaptcha_site_key string resource not found in package.")
-            }
+            SpeakStreakLogger.logFunctionCall(
+                fn = "configureAppCheck.releaseProviderInstalled",
+                params = mapOf("provider" to "PlayIntegrityAppCheckProviderFactory"),
+            )
         }
         isAppCheckConfigured = true
     } catch (e: Exception) {

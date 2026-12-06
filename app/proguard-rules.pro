@@ -28,14 +28,15 @@
     @kotlinx.serialization.* <fields>;
 }
 
-# Preserve Android R.raw, R.drawable, and R.string classes referenced via getIdentifier()
+# Keep Firebase App Check and Google Play Integrity classes intact under R8
+-keep class com.google.firebase.appcheck.** { *; }
+-keep class com.google.android.play.core.integrity.** { *; }
+
+# Preserve Android R.raw, R.drawable, and R.font classes referenced via getIdentifier()
 -keepclassmembers class com.example.R$raw {
     public static <fields>;
 }
 -keepclassmembers class com.example.R$drawable {
-    public static <fields>;
-}
--keepclassmembers class com.example.R$string {
     public static <fields>;
 }
 -keepclassmembers class com.example.R$font {
