@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import json
 import logging
 import os
@@ -10,7 +11,7 @@ import uuid
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.cloud import firestore
@@ -27,6 +28,10 @@ from speakstreak_agent.tools import (
 
 APP_NAME = "speakstreak_ops"
 logger = logging.getLogger("speakstreak_ops")
+APK_DOWNLOAD_URL = os.getenv(
+    "APK_DOWNLOAD_URL",
+    "https://github.com/Anirban-Chand/SpeakStreakApp/releases/latest",
+).strip() or "https://github.com/Anirban-Chand/SpeakStreakApp/releases/latest"
 
 app = FastAPI(title="SpeakStreak Action Ops Backend", version="1.0.0")
 app.add_middleware(
@@ -112,6 +117,11 @@ def _unwrap_tool_response(raw_response: Any) -> dict[str, Any]:
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/download")
+async def download_apk() -> RedirectResponse:
+    return RedirectResponse(url=APK_DOWNLOAD_URL, status_code=302)
 
 
 @app.post("/ops/propose")
@@ -331,7 +341,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       --sky-soft: rgba(56, 189, 248, 0.14);
       --violet: #a78bfa;
       --violet-soft: rgba(167, 139, 250, 0.14);
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
       --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
@@ -778,6 +788,215 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       font-family: var(--mono);
       font-size: 12px;
     }
+
+    .topbar-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .apk-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn-apk-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: #2FD6A1;
+      color: #062018;
+      border: 1px solid #54E3B6;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn-apk-primary:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .btn-apk-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      background: #121D20;
+      color: #ECF4F2;
+      border: 1px solid rgba(47, 214, 161, 0.42);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-apk-secondary:hover {
+      background: #18262A;
+      border-color: #2FD6A1;
+      color: #2FD6A1;
+    }
+
+    .apk-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(6, 11, 13, 0.78);
+      backdrop-filter: blur(6px);
+    }
+
+    .apk-modal-backdrop.open {
+      display: flex;
+    }
+
+    .apk-modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: #0A1214;
+      border: 1px solid rgba(47, 214, 161, 0.36);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      color: #ECF4F2;
+    }
+
+    .apk-modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .apk-modal-eyebrow {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: #2FD6A1;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .apk-modal-title {
+      margin: 4px 0 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .apk-modal-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid #223539;
+      background: #121D20;
+      color: #8CA39D;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .apk-modal-close:hover {
+      color: #ECF4F2;
+      border-color: rgba(47, 214, 161, 0.5);
+    }
+
+    .qr-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      background: #121D20;
+      border: 1px solid #223539;
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .qr-frame {
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-frame img {
+      display: block;
+      width: 184px;
+      height: 184px;
+    }
+
+    .apk-url-chip {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #0A1214;
+      border: 1px solid #223539;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #2FD6A1;
+      text-align: center;
+      word-break: break-all;
+    }
+
+    .apk-modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .apk-modal-actions .btn-apk-primary,
+    .apk-modal-actions .btn-apk-secondary {
+      justify-content: center;
+      width: 100%;
+    }
+
+    .apk-install-note {
+      margin: 14px 0 0;
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.5;
+      color: #8CA39D;
+      text-align: center;
+    }
+
+    @media (max-width: 720px) {
+      .shell {
+        padding: 16px 14px 36px;
+      }
+
+      .topbar-right {
+        width: 100%;
+        align-items: flex-start;
+      }
+
+      .apk-actions {
+        justify-content: flex-start;
+      }
+
+      .apk-modal-actions {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
@@ -791,9 +1010,15 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         </div>
       </div>
 
-      <div class="status-group">
-        <span class="live-pill"><span class="pulse-dot"></span>LIVE &middot; Firestore asia-south1</span>
-        <span class="sync-meta" id="pollStatus">Polling 3s &middot; Initializing...</span>
+      <div class="topbar-right">
+        <div class="apk-actions">
+          <a class="btn-apk-primary" href="/download" target="_blank" rel="noopener">Download APK</a>
+          <button type="button" class="btn-apk-secondary" id="openApkModalBtn">Scan on Phone</button>
+        </div>
+        <div class="status-group">
+          <span class="live-pill"><span class="pulse-dot"></span>LIVE &middot; Firestore asia-south1</span>
+          <span class="sync-meta" id="pollStatus">Polling 3s &middot; Initializing...</span>
+        </div>
       </div>
     </header>
 
@@ -854,6 +1079,35 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         </table>
       </div>
     </section>
+  </div>
+
+  <div class="apk-modal-backdrop" id="apkInstallModal" role="dialog" aria-modal="true" aria-labelledby="apkModalTitle" aria-hidden="true">
+    <div class="apk-modal-card">
+      <div class="apk-modal-head">
+        <div>
+          <span class="apk-modal-eyebrow">SPEAKSTREAK ANDROID &middot; v1.0-DEMO</span>
+          <h2 class="apk-modal-title" id="apkModalTitle">Install SpeakStreak on Phone</h2>
+        </div>
+        <button type="button" class="apk-modal-close" id="closeApkModalBtn" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="qr-panel">
+        <div class="qr-frame" id="apkQrFrame">
+          <img id="apkQrImg" alt="QR code to download SpeakStreak Android APK" onerror="this.closest('.qr-frame').style.display='none'" />
+        </div>
+        <div class="apk-url-chip" id="apkShortUrlText">/download</div>
+      </div>
+
+      <div class="apk-modal-actions">
+        <button type="button" class="btn-apk-secondary" id="copyApkLinkBtn">Copy Link</button>
+        <a class="btn-apk-primary" href="__APK_DOWNLOAD_URL__" target="_blank" rel="noopener">Open Release Page</a>
+      </div>
+
+      <p class="apk-install-note">
+        Android 10+ &middot; Enable &#39;Install unknown apps&#39; if prompted<br />
+        All Practice lessons &amp; Action Ops connectors unlocked for review.
+      </p>
+    </div>
   </div>
 
   <script>
@@ -1075,6 +1329,72 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 
       pollActions();
       setInterval(pollActions, 3000);
+
+      // Judge Android APK install modal
+      const apkModal = document.getElementById("apkInstallModal");
+      const openModalBtn = document.getElementById("openApkModalBtn");
+      const closeModalBtn = document.getElementById("closeApkModalBtn");
+      const copyApkBtn = document.getElementById("copyApkLinkBtn");
+      const qrImg = document.getElementById("apkQrImg");
+      const qrUrlText = document.getElementById("apkShortUrlText");
+      const shortDownloadUrl = window.location.origin + "/download";
+
+      if (qrUrlText) {
+        qrUrlText.textContent = shortDownloadUrl;
+      }
+      if (qrImg) {
+        qrImg.src = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + encodeURIComponent(shortDownloadUrl);
+      }
+
+      function setModalOpen(open) {
+        if (!apkModal) return;
+        apkModal.classList.toggle("open", open);
+        apkModal.setAttribute("aria-hidden", open ? "false" : "true");
+        if (open && closeModalBtn) {
+          closeModalBtn.focus();
+        }
+      }
+
+      if (openModalBtn) {
+        openModalBtn.addEventListener("click", () => setModalOpen(true));
+      }
+      if (closeModalBtn) {
+        closeModalBtn.addEventListener("click", () => setModalOpen(false));
+      }
+      if (apkModal) {
+        apkModal.addEventListener("click", (event) => {
+          if (event.target === apkModal) setModalOpen(false);
+        });
+      }
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && apkModal && apkModal.classList.contains("open")) {
+          setModalOpen(false);
+        }
+      });
+
+      if (copyApkBtn) {
+        copyApkBtn.addEventListener("click", async () => {
+          const prevLabel = copyApkBtn.textContent;
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(shortDownloadUrl);
+            } else {
+              const tempInput = document.createElement("input");
+              tempInput.value = shortDownloadUrl;
+              document.body.appendChild(tempInput);
+              tempInput.select();
+              document.execCommand("copy");
+              document.body.removeChild(tempInput);
+            }
+            copyApkBtn.textContent = "Copied!";
+          } catch (_) {
+            copyApkBtn.textContent = "Copy failed";
+          }
+          setTimeout(() => {
+            copyApkBtn.textContent = prevLabel;
+          }, 1800);
+        });
+      }
     })();
   </script>
 </body>
@@ -1084,4 +1404,8 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 
 @app.get("/dashboard", response_class=HTMLResponse)
 async def ops_dashboard() -> HTMLResponse:
-    return HTMLResponse(content=DASHBOARD_HTML)
+    rendered_html = DASHBOARD_HTML.replace(
+        "__APK_DOWNLOAD_URL__",
+        html.escape(APK_DOWNLOAD_URL, quote=True),
+    )
+    return HTMLResponse(content=rendered_html)
